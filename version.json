@@ -1,6 +1,6 @@
 {
-  "latestVersion": "1.0.15",
-  "versionCode": 15,
-  "releaseNotes": "- Tambahan ciri jadual waktu rehat untuk memudahkan anda merancang masa.\n- Butang terapung pulang kini disediakan untuk akses yang lebih pantas.\n- Sokongan permulaan pantas peranti (Direct Boot) untuk prestasi yang lebih lancar.\n- Peningkatan kelestarian aplikasi agar berjalan dengan lebih stabil dan pantas.",
-  "downloadUrl": "https://github.com/MuzRC/MTKLauncher/releases/download/v1.0.15/MTKLauncher-v1.0.15-signed.apk"
+  "latestVersion": "1.0.17",
+  "versionCode": 17,
+  "releaseNotes": "- Penambahan fungsi Rehat Mata Berkala yang dilengkapi dengan kiraan undur serta bunyi amaran ringkas untuk mengingatkan anda berehat.",
+  "downloadUrl": "https://github.com/MuzRC/MTKLauncher/releases/download/v1.0.17/MTKLauncher-v1.0.17-signed.apk"
 }
