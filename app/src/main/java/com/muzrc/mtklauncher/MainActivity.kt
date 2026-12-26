@@ -31,9 +31,7 @@ import androidx.recyclerview.widget.GridLayoutManager
 import com.muzrc.mtklauncher.data.AppRepository
 import com.muzrc.mtklauncher.data.LauncherPrefs
 import com.muzrc.mtklauncher.databinding.ActivityMainBinding
-import com.muzrc.mtklauncher.security.BreakSoundPlayer
 import com.muzrc.mtklauncher.security.DeviceOwnerManager
-import com.muzrc.mtklauncher.security.ScheduleMode
 import com.muzrc.mtklauncher.security.UsageScheduleManager
 import com.muzrc.mtklauncher.ui.AppGridAdapter
 import com.muzrc.mtklauncher.ui.FloatingHomeOverlay
@@ -63,7 +61,7 @@ class MainActivity : AppCompatActivity() {
     private var isClockTickerRunning = false
     private var isBatteryCharging = false
     private var isNetworkCallbackRegistered = false
-    private var currentScheduleMode: ScheduleMode? = null
+    private var isRestModeDisplayed = false
     private var hasLoadedApps = false
     private var batteryPulseAnimator: ObjectAnimator? = null
 
@@ -71,7 +69,7 @@ class MainActivity : AppCompatActivity() {
         override fun run() {
             if (!isClockTickerRunning) return
             updateClockAndDate()
-            refreshRestModeState(force = false, allowLiveTransitionSound = true)
+            refreshRestModeState(force = false)
             val delayMs = 1000L - (System.currentTimeMillis() % 1000L)
             clockHandler.postDelayed(this, if (delayMs < 50L) 1000L else delayMs)
         }
@@ -109,20 +107,20 @@ class MainActivity : AppCompatActivity() {
                     dateFormat.timeZone = tz
                     updateClockAndDate()
                     UsageScheduleManager.scheduleNextAlarms(this@MainActivity, prefs)
-                    refreshRestModeState(force = true, allowLiveTransitionSound = false)
+                    refreshRestModeState(force = true)
                 }
 
                 Intent.ACTION_TIME_CHANGED -> {
                     updateClockAndDate()
                     UsageScheduleManager.scheduleNextAlarms(this@MainActivity, prefs)
-                    refreshRestModeState(force = true, allowLiveTransitionSound = false)
+                    refreshRestModeState(force = true)
                 }
 
                 Intent.ACTION_TIME_TICK,
                 Intent.ACTION_DATE_CHANGED,
                 UsageScheduleManager.ACTION_SCHEDULE_STATE_CHANGED -> {
                     updateClockAndDate()
-                    refreshRestModeState(force = true, allowLiveTransitionSound = true)
+                    refreshRestModeState(force = true)
                 }
 
                 Intent.ACTION_BATTERY_CHANGED -> updateBatteryStatus(intent)
@@ -165,15 +163,15 @@ class MainActivity : AppCompatActivity() {
         updateWifiStatus()
         refreshBatteryOnce()
         loadApps()
-        refreshRestModeState(force = true, allowLiveTransitionSound = false)
-        handleScheduleIntent(intent)
+        refreshRestModeState(force = true)
+        handleScheduleLockIntent(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        refreshRestModeState(force = true, allowLiveTransitionSound = false)
-        handleScheduleIntent(intent)
+        refreshRestModeState(force = true)
+        handleScheduleLockIntent(intent)
     }
 
     override fun onStart() {
@@ -207,14 +205,14 @@ class MainActivity : AppCompatActivity() {
         updateWifiStatus()
         refreshBatteryOnce()
         loadApps()
-        refreshRestModeState(force = true, allowLiveTransitionSound = false)
+        refreshRestModeState(force = true)
         ensureAdminPinSetup()
         syncLockTaskIfNeeded()
         startClockTicker()
         if (isBatteryCharging) {
             startBatteryChargingAnimation()
         }
-        handleScheduleIntent(intent)
+        handleScheduleLockIntent(intent)
     }
 
     override fun onPause() {
@@ -243,31 +241,15 @@ class MainActivity : AppCompatActivity() {
         applyGridColumnCount(newConfig)
     }
 
-    private fun handleScheduleIntent(sourceIntent: Intent?) {
-        if (sourceIntent == null) return
-
-        val shouldPlayBreakSound =
-            sourceIntent.getBooleanExtra(UsageScheduleManager.EXTRA_PLAY_BREAK_SOUND, false)
-        val breakEndMillis =
-            sourceIntent.getLongExtra(UsageScheduleManager.EXTRA_BREAK_END_MILLIS, 0L)
-        if (shouldPlayBreakSound) {
-            sourceIntent.removeExtra(UsageScheduleManager.EXTRA_PLAY_BREAK_SOUND)
-            sourceIntent.removeExtra(UsageScheduleManager.EXTRA_BREAK_END_MILLIS)
-            if (prefs.isEyeBreakSoundEnabled) {
-                BreakSoundPlayer.playOnceForBreak(this, breakEndMillis)
-            }
-            refreshRestModeState(force = true, allowLiveTransitionSound = false)
-        }
-
+    private fun handleScheduleLockIntent(sourceIntent: Intent?) {
         val shouldLockScreen =
-            sourceIntent.getBooleanExtra(UsageScheduleManager.EXTRA_LOCK_SCREEN_NOW, false)
+            sourceIntent?.getBooleanExtra(UsageScheduleManager.EXTRA_LOCK_SCREEN_NOW, false) ?: false
         if (!shouldLockScreen) return
 
-        sourceIntent.removeExtra(UsageScheduleManager.EXTRA_LOCK_SCREEN_NOW)
-        refreshRestModeState(force = true, allowLiveTransitionSound = false)
+        sourceIntent?.removeExtra(UsageScheduleManager.EXTRA_LOCK_SCREEN_NOW)
+        refreshRestModeState(force = true)
 
-        val state = UsageScheduleManager.evaluateState(prefs)
-        if (state.mode == ScheduleMode.MAIN_LOCK &&
+        if (UsageScheduleManager.isCurrentlyLocked(prefs) &&
             prefs.isScheduleLockScreenNow &&
             DeviceOwnerManager.isDeviceOwner(this)
         ) {
@@ -276,83 +258,35 @@ class MainActivity : AppCompatActivity() {
                 if (isFinishing || isDestroyed) return@postDelayed
                 val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
                 val screenOn = pm?.isInteractive ?: true
-                val latestState = UsageScheduleManager.evaluateState(prefs)
-                if (screenOn &&
-                    latestState.mode == ScheduleMode.MAIN_LOCK &&
-                    !AdminActivity.isAdminVisible
-                ) {
+                if (screenOn && UsageScheduleManager.isCurrentlyLocked(prefs) && !AdminActivity.isAdminVisible) {
                     DeviceOwnerManager.lockScreenNow(this)
                 }
             }, 300L)
         }
     }
 
-    private fun refreshRestModeState(force: Boolean, allowLiveTransitionSound: Boolean) {
-        val state = UsageScheduleManager.evaluateState(prefs)
-        val previousMode = currentScheduleMode
-        val modeChanged = previousMode != state.mode
+    private fun refreshRestModeState(force: Boolean) {
+        val lockedNow = UsageScheduleManager.isCurrentlyLocked(prefs)
+        if (!force && lockedNow == isRestModeDisplayed) return
+        isRestModeDisplayed = lockedNow
 
-        if (state.mode == ScheduleMode.EYE_BREAK) {
-            // Kemas kini kiraan undur setiap saat ketika dalam Rehat Mata Berkala
-            binding.tvRestModeCountdown.text = UsageScheduleManager.formatCountdown(state.remainingMillis)
-        }
-
-        if (!force && !modeChanged) return
-        currentScheduleMode = state.mode
-
-        when (state.mode) {
-            ScheduleMode.MAIN_LOCK -> {
-                FloatingHomeOverlay.hide(this)
-                val startFormatted = UsageScheduleManager.formatMinutes(prefs.scheduleStartMinutes)
-                binding.ivRestModeIcon.setImageResource(R.drawable.ic_bedtime)
-                binding.tvRestModeTitle.text = getString(R.string.rest_mode_title)
-                binding.tvRestModeCountdown.visibility = View.GONE
-                binding.tvRestModeMessage.text = getString(R.string.rest_mode_message_fmt, startFormatted)
-                binding.layoutRestMode.visibility = View.VISIBLE
-                binding.rvApps.visibility = View.GONE
-                binding.tvEmptyState.visibility = View.GONE
-            }
-
-            ScheduleMode.EYE_BREAK -> {
-                FloatingHomeOverlay.hide(this)
-                val customMsg = prefs.eyeBreakMessage.ifBlank {
-                    getString(R.string.eye_break_default_message)
-                }
-                val resumeClock = UsageScheduleManager.formatMillisAsClock(state.endMillis)
-                binding.ivRestModeIcon.setImageResource(R.drawable.ic_water_break)
-                binding.tvRestModeTitle.text = getString(R.string.eye_break_screen_title)
-                binding.tvRestModeCountdown.text = UsageScheduleManager.formatCountdown(state.remainingMillis)
-                binding.tvRestModeCountdown.visibility = View.VISIBLE
-                binding.tvRestModeMessage.text = getString(
-                    R.string.eye_break_message_with_resume_fmt,
-                    customMsg,
-                    resumeClock
-                )
-                binding.layoutRestMode.visibility = View.VISIBLE
-                binding.rvApps.visibility = View.GONE
-                binding.tvEmptyState.visibility = View.GONE
-
-                if (allowLiveTransitionSound &&
-                    previousMode == ScheduleMode.ALLOWED &&
-                    prefs.isEyeBreakSoundEnabled &&
-                    isActivityResumed
-                ) {
-                    BreakSoundPlayer.playOnceForBreak(this, state.endMillis)
-                }
-            }
-
-            ScheduleMode.ALLOWED -> {
-                binding.layoutRestMode.visibility = View.GONE
-                binding.tvRestModeCountdown.visibility = View.GONE
-                if (hasLoadedApps) {
-                    updateAppListVisibility(adapter.itemCount > 0)
-                }
+        if (lockedNow) {
+            FloatingHomeOverlay.hide(this)
+            val startFormatted = UsageScheduleManager.formatMinutes(prefs.scheduleStartMinutes)
+            binding.tvRestModeMessage.text = getString(R.string.rest_mode_message_fmt, startFormatted)
+            binding.layoutRestMode.visibility = View.VISIBLE
+            binding.rvApps.visibility = View.GONE
+            binding.tvEmptyState.visibility = View.GONE
+        } else {
+            binding.layoutRestMode.visibility = View.GONE
+            if (hasLoadedApps) {
+                updateAppListVisibility(adapter.itemCount > 0)
             }
         }
     }
 
     private fun updateAppListVisibility(hasApps: Boolean) {
-        if (currentScheduleMode != null && currentScheduleMode != ScheduleMode.ALLOWED) {
+        if (isRestModeDisplayed) {
             binding.rvApps.visibility = View.GONE
             binding.tvEmptyState.visibility = View.GONE
             return
@@ -415,7 +349,7 @@ class MainActivity : AppCompatActivity() {
     private fun setupGrid() {
         adapter = AppGridAdapter { app ->
             if (UsageScheduleManager.isCurrentlyLocked(prefs)) {
-                refreshRestModeState(force = true, allowLiveTransitionSound = false)
+                refreshRestModeState(force = true)
                 return@AppGridAdapter
             }
             val ok = repository.launchApp(app.packageName)
@@ -535,9 +469,7 @@ class MainActivity : AppCompatActivity() {
             binding.cardRestMode.setBackgroundResource(R.drawable.bg_card_dark)
             binding.ivRestModeIcon.setColorFilter(accent)
             binding.tvRestModeTitle.setTextColor(primary)
-            binding.tvRestModeCountdown.setTextColor(accent)
             binding.tvRestModeMessage.setTextColor(secondary)
-            binding.tvRestModeAdminHint.setTextColor(secondary)
         } else {
             val bg = ContextCompat.getColor(this, R.color.light_bg)
             val primary = ContextCompat.getColor(this, R.color.light_text_primary)
@@ -561,9 +493,7 @@ class MainActivity : AppCompatActivity() {
             binding.cardRestMode.setBackgroundResource(R.drawable.bg_card_light)
             binding.ivRestModeIcon.setColorFilter(accent)
             binding.tvRestModeTitle.setTextColor(primary)
-            binding.tvRestModeCountdown.setTextColor(accent)
             binding.tvRestModeMessage.setTextColor(secondary)
-            binding.tvRestModeAdminHint.setTextColor(secondary)
         }
 
         adapter.updateTheme(isDark)

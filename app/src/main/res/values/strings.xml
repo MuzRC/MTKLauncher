@@ -12,14 +12,10 @@
     <string name="cd_battery_status">Status Bateri</string>
     <string name="cd_app_icon">Ikon Aplikasi</string>
 
-    <!-- Skrin Waktu Rehat, Rehat Mata Berkala & Butang Terapung (Fasa 7 & Fasa 8) -->
+    <!-- Skrin Waktu Rehat & Butang Terapung (Fasa 7) -->
     <string name="floating_home_label">Utama</string>
     <string name="rest_mode_title">Waktu Rehat Tablet</string>
     <string name="rest_mode_message_fmt">Masa penggunaan tablet telah tamat.\nBoleh digunakan semula pada jam %1$s.</string>
-    <string name="rest_mode_admin_hint">Ibu bapa: ketuk jam 5 kali untuk buka Panel Admin.</string>
-    <string name="eye_break_screen_title">Rehat Mata &amp; Minum Air</string>
-    <string name="eye_break_default_message">Minum air dulu, rehatkan mata sebentar.</string>
-    <string name="eye_break_message_with_resume_fmt">%1$s\n\nBoleh digunakan semula pada jam %2$s.</string>
 
     <!-- PIN Gate -->
     <string name="pin_setup_title">Cipta PIN Admin</string>
@@ -118,7 +114,7 @@
     <string name="admin_grid_columns_desc">Auto (4 landskap / 3 potret) atau laras tetap 2 hingga 6 kolum</string>
     <string name="admin_grid_col_auto">Auto</string>
 
-    <!-- Kawalan Butang Terapung & Jadual Waktu (Fasa 7 & Fasa 8) -->
+    <!-- Kawalan Butang Terapung & Jadual Waktu (Fasa 7) -->
     <string name="admin_floating_home_title">Butang Terapung Balik Utama</string>
     <string name="admin_floating_home_desc">Papar butang pulang kecil di penjuru atas dalam aplikasi budak (boleh diseret, sesuai bersama Kunci Recent Items)</string>
     <string name="floating_home_enabled_toast">Butang Terapung Balik Utama diaktifkan.</string>
@@ -132,27 +128,10 @@
     <string name="admin_schedule_btn_start_fmt">Mula: %1$s</string>
     <string name="admin_schedule_btn_lock_fmt">Kunci: %1$s</string>
     <string name="admin_schedule_lock_screen_title">Padam Skrin Automatik</string>
-    <string name="admin_schedule_lock_screen_desc">Matikan skrin serta-merta apabila waktu kunci utama tiba (guna Device Owner)</string>
+    <string name="admin_schedule_lock_screen_desc">Matikan skrin serta-merta apabila waktu kunci tiba (guna Device Owner)</string>
     <string name="schedule_enabled_toast">Jadual waktu aktif (%1$s – %2$s).</string>
     <string name="schedule_disabled_toast">Jadual waktu guna tablet dimatikan.</string>
     <string name="schedule_err_same_time">Waktu mula dan waktu kunci tidak boleh sama.</string>
-
-    <!-- Rehat Mata Berkala (Fasa 8) -->
-    <string name="admin_eye_break_title">Rehat Mata Berkala</string>
-    <string name="admin_eye_break_desc">Henti seketika dalam tempoh guna untuk minum air &amp; rehatkan mata</string>
-    <string name="admin_eye_break_active_desc">Aktif: setiap %1$d minit guna, rehat %2$d minit (dengan kiraan undur)</string>
-    <string name="admin_eye_break_btn_work_fmt">Guna: %1$d min</string>
-    <string name="admin_eye_break_btn_rest_fmt">Rehat: %1$d min</string>
-    <string name="admin_eye_break_sound_title">Bunyi Amaran Rehat Mata</string>
-    <string name="admin_eye_break_sound_desc">Mainkan bunyi bip ringkas sebaik waktu rehat bermula</string>
-    <string name="admin_eye_break_btn_test_sound">Uji</string>
-    <string name="admin_eye_break_msg_label">Mesej amaran pada Skrin Rehat Mata:</string>
-    <string name="eye_break_enabled_toast">Rehat Mata Berkala aktif (setiap %1$d minit, rehat %2$d minit).</string>
-    <string name="eye_break_disabled_toast">Rehat Mata Berkala dimatikan.</string>
-    <string name="eye_break_dialog_work_title">Tempoh Guna (Minit)</string>
-    <string name="eye_break_dialog_rest_title">Tempoh Rehat Mata (Minit)</string>
-    <string name="eye_break_dialog_range_hint">Masukkan nilai antara %1$d hingga %2$d minit</string>
-    <string name="eye_break_err_invalid_minutes">Sila masukkan nombor antara %1$d hingga %2$d.</string>
 
     <string name="admin_immersive_title">Mod Imersif (Sembunyi Bar Status)</string>
     <string name="admin_immersive_desc">Sorok bar atas sistem di Skrin Utama Budak</string>
