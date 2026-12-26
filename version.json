@@ -1,6 +1,6 @@
 {
-  "latestVersion": "1.0.13",
-  "versionCode": 13,
-  "releaseNotes": "- Tambahan pilihan paparan saat pada jam.\n- Paparan animasi khas apabila mengecas bateri.\n- Paparan nama rangkaian Wi-Fi (SSID) yang disambungkan.\n- Kebolehan untuk melaraskan bilangan kolum pada paparan grid.",
-  "downloadUrl": "https://github.com/MuzRC/MTKLauncher/releases/download/v1.0.13/MTKLauncher-v1.0.13-signed.apk"
+  "latestVersion": "1.0.15",
+  "versionCode": 15,
+  "releaseNotes": "- Tambahan ciri jadual waktu rehat untuk memudahkan anda merancang masa.\n- Butang terapung pulang kini disediakan untuk akses yang lebih pantas.\n- Sokongan permulaan pantas peranti (Direct Boot) untuk prestasi yang lebih lancar.\n- Peningkatan kelestarian aplikasi agar berjalan dengan lebih stabil dan pantas.",
+  "downloadUrl": "https://github.com/MuzRC/MTKLauncher/releases/download/v1.0.15/MTKLauncher-v1.0.15-signed.apk"
 }
