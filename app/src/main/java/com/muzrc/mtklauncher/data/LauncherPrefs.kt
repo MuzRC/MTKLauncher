@@ -101,6 +101,39 @@ class LauncherPrefs(context: Context) {
             dpPrefs?.edit()?.putBoolean(KEY_SCHEDULE_LOCK_SCREEN_NOW, value)?.apply()
         }
 
+    var isEyeBreakEnabled: Boolean
+        get() = prefs.getBoolean(KEY_EYE_BREAK_ENABLED, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_EYE_BREAK_ENABLED, value).apply()
+            dpPrefs?.edit()?.putBoolean(KEY_EYE_BREAK_ENABLED, value)?.apply()
+        }
+
+    var breakWorkMinutes: Int
+        get() = prefs.getInt(KEY_EYE_BREAK_WORK_MINUTES, DEFAULT_BREAK_WORK_MINUTES)
+            .coerceIn(MIN_BREAK_WORK_MINUTES, MAX_BREAK_WORK_MINUTES)
+        set(value) {
+            val clamped = value.coerceIn(MIN_BREAK_WORK_MINUTES, MAX_BREAK_WORK_MINUTES)
+            prefs.edit().putInt(KEY_EYE_BREAK_WORK_MINUTES, clamped).apply()
+            dpPrefs?.edit()?.putInt(KEY_EYE_BREAK_WORK_MINUTES, clamped)?.apply()
+        }
+
+    var breakRestMinutes: Int
+        get() = prefs.getInt(KEY_EYE_BREAK_REST_MINUTES, DEFAULT_BREAK_REST_MINUTES)
+            .coerceIn(MIN_BREAK_REST_MINUTES, MAX_BREAK_REST_MINUTES)
+        set(value) {
+            val clamped = value.coerceIn(MIN_BREAK_REST_MINUTES, MAX_BREAK_REST_MINUTES)
+            prefs.edit().putInt(KEY_EYE_BREAK_REST_MINUTES, clamped).apply()
+            dpPrefs?.edit()?.putInt(KEY_EYE_BREAK_REST_MINUTES, clamped)?.apply()
+        }
+
+    var isEyeBreakSoundEnabled: Boolean
+        get() = prefs.getBoolean(KEY_EYE_BREAK_SOUND_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_EYE_BREAK_SOUND_ENABLED, value).apply()
+
+    var eyeBreakMessage: String
+        get() = prefs.getString(KEY_EYE_BREAK_MESSAGE, "").orEmpty()
+        set(value) = prefs.edit().putString(KEY_EYE_BREAK_MESSAGE, value.trim()).apply()
+
     fun syncDirectBootMirror() {
         dpPrefs?.edit()
             ?.putBoolean(KEY_STATUS_BAR_LOCKED, isStatusBarLocked)
@@ -110,6 +143,9 @@ class LauncherPrefs(context: Context) {
             ?.putInt(KEY_SCHEDULE_START_MINUTES, scheduleStartMinutes)
             ?.putInt(KEY_SCHEDULE_LOCK_MINUTES, scheduleLockMinutes)
             ?.putBoolean(KEY_SCHEDULE_LOCK_SCREEN_NOW, isScheduleLockScreenNow)
+            ?.putBoolean(KEY_EYE_BREAK_ENABLED, isEyeBreakEnabled)
+            ?.putInt(KEY_EYE_BREAK_WORK_MINUTES, breakWorkMinutes)
+            ?.putInt(KEY_EYE_BREAK_REST_MINUTES, breakRestMinutes)
             ?.apply()
     }
 
@@ -242,6 +278,12 @@ class LauncherPrefs(context: Context) {
         private const val KEY_SCHEDULE_LOCK_MINUTES = "usage_schedule_lock_minutes"
         private const val KEY_SCHEDULE_LOCK_SCREEN_NOW = "usage_schedule_lock_screen_now"
 
+        private const val KEY_EYE_BREAK_ENABLED = "eye_break_enabled"
+        private const val KEY_EYE_BREAK_WORK_MINUTES = "eye_break_work_minutes"
+        private const val KEY_EYE_BREAK_REST_MINUTES = "eye_break_rest_minutes"
+        private const val KEY_EYE_BREAK_SOUND_ENABLED = "eye_break_sound_enabled"
+        private const val KEY_EYE_BREAK_MESSAGE = "eye_break_message"
+
         private const val KEY_WHITELIST = "whitelisted_packages"
         private const val KEY_PIN_HASH = "admin_pin_hash"
         private const val KEY_PIN_SALT = "admin_pin_salt"
@@ -260,8 +302,15 @@ class LauncherPrefs(context: Context) {
         const val MIN_GRID_COLUMNS = 2
         const val MAX_GRID_COLUMNS = 6
 
-        const val DEFAULT_SCHEDULE_START_MINUTES = 8 * 60   // 08:00
-        const val DEFAULT_SCHEDULE_LOCK_MINUTES = 21 * 60   // 21:00
+        const val DEFAULT_SCHEDULE_START_MINUTES = 12 * 60  // 12:00
+        const val DEFAULT_SCHEDULE_LOCK_MINUTES = 17 * 60   // 17:00
+
+        const val DEFAULT_BREAK_WORK_MINUTES = 55
+        const val DEFAULT_BREAK_REST_MINUTES = 5
+        const val MIN_BREAK_WORK_MINUTES = 1
+        const val MAX_BREAK_WORK_MINUTES = 240
+        const val MIN_BREAK_REST_MINUTES = 1
+        const val MAX_BREAK_REST_MINUTES = 60
 
         const val MAX_FAILED_ATTEMPTS = 5
         const val LOCKOUT_DURATION_MS = 30_000L

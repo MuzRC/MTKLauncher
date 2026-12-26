@@ -11,9 +11,12 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.text.Editable
+import android.text.InputType
 import android.text.TextWatcher
 import android.view.View
 import android.widget.Button
+import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
@@ -25,6 +28,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import com.muzrc.mtklauncher.data.AppRepository
 import com.muzrc.mtklauncher.data.LauncherPrefs
 import com.muzrc.mtklauncher.databinding.ActivityAdminBinding
+import com.muzrc.mtklauncher.security.BreakSoundPlayer
 import com.muzrc.mtklauncher.security.DeviceOwnerManager
 import com.muzrc.mtklauncher.security.UsageScheduleManager
 import com.muzrc.mtklauncher.ui.AdminAppListAdapter
@@ -721,6 +725,73 @@ class AdminActivity : AppCompatActivity() {
             prefs.isScheduleLockScreenNow = isChecked
         }
 
+        binding.switchEyeBreak.setOnCheckedChangeListener { _, isChecked ->
+            if (isUpdatingControlSwitches) return@setOnCheckedChangeListener
+            prefs.isEyeBreakEnabled = isChecked
+            if (prefs.isScheduleEnabled) {
+                UsageScheduleManager.scheduleNextAlarms(this, prefs)
+            }
+            val msg = if (isChecked) {
+                getString(
+                    R.string.eye_break_enabled_toast,
+                    prefs.breakWorkMinutes,
+                    prefs.breakRestMinutes
+                )
+            } else {
+                getString(R.string.eye_break_disabled_toast)
+            }
+            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+            refreshFloatingAndScheduleUi()
+        }
+
+        binding.btnBreakWorkMinutes.setOnClickListener {
+            showMinutesInputDialog(
+                title = getString(R.string.eye_break_dialog_work_title),
+                currentVal = prefs.breakWorkMinutes,
+                minVal = LauncherPrefs.MIN_BREAK_WORK_MINUTES,
+                maxVal = LauncherPrefs.MAX_BREAK_WORK_MINUTES
+            ) { newMinutes ->
+                prefs.breakWorkMinutes = newMinutes
+                if (prefs.isScheduleEnabled) {
+                    UsageScheduleManager.scheduleNextAlarms(this, prefs)
+                }
+                refreshFloatingAndScheduleUi()
+            }
+        }
+
+        binding.btnBreakRestMinutes.setOnClickListener {
+            showMinutesInputDialog(
+                title = getString(R.string.eye_break_dialog_rest_title),
+                currentVal = prefs.breakRestMinutes,
+                minVal = LauncherPrefs.MIN_BREAK_REST_MINUTES,
+                maxVal = LauncherPrefs.MAX_BREAK_REST_MINUTES
+            ) { newMinutes ->
+                prefs.breakRestMinutes = newMinutes
+                if (prefs.isScheduleEnabled) {
+                    UsageScheduleManager.scheduleNextAlarms(this, prefs)
+                }
+                refreshFloatingAndScheduleUi()
+            }
+        }
+
+        binding.switchEyeBreakSound.setOnCheckedChangeListener { _, isChecked ->
+            if (isUpdatingControlSwitches) return@setOnCheckedChangeListener
+            prefs.isEyeBreakSoundEnabled = isChecked
+        }
+
+        binding.btnTestBreakSound.setOnClickListener {
+            BreakSoundPlayer.playTestSound(this)
+        }
+
+        binding.etEyeBreakMessage.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                if (isUpdatingControlSwitches) return
+                prefs.eyeBreakMessage = s?.toString().orEmpty()
+            }
+        })
+
         binding.btnOrientAuto.setOnClickListener { selectOrientation(LauncherPrefs.ORIENTATION_AUTO) }
         binding.btnOrientLandscape.setOnClickListener { selectOrientation(LauncherPrefs.ORIENTATION_LANDSCAPE) }
         binding.btnOrientPortrait.setOnClickListener { selectOrientation(LauncherPrefs.ORIENTATION_PORTRAIT) }
@@ -749,6 +820,45 @@ class AdminActivity : AppCompatActivity() {
         binding.btnCloseTop.setOnClickListener {
             finish()
         }
+    }
+
+    private fun showMinutesInputDialog(
+        title: String,
+        currentVal: Int,
+        minVal: Int,
+        maxVal: Int,
+        onSave: (Int) -> Unit
+    ) {
+        val input = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setText(currentVal.toString())
+            setSelection(text.length)
+            hint = getString(R.string.eye_break_dialog_range_hint, minVal, maxVal)
+        }
+        val container = FrameLayout(this).apply {
+            val pad = dpToPx(20)
+            setPadding(pad, dpToPx(8), pad, 0)
+            addView(input)
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMessage(getString(R.string.eye_break_dialog_range_hint, minVal, maxVal))
+            .setView(container)
+            .setNegativeButton(R.string.btn_cancel, null)
+            .setPositiveButton(R.string.pin_key_ok) { _, _ ->
+                val parsed = input.text?.toString()?.trim()?.toIntOrNull()
+                if (parsed == null || parsed !in minVal..maxVal) {
+                    Toast.makeText(
+                        this,
+                        getString(R.string.eye_break_err_invalid_minutes, minVal, maxVal),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    onSave(parsed)
+                }
+            }
+            .show()
     }
 
     private fun showScheduleTimePicker(isStartTime: Boolean) {
@@ -822,6 +932,25 @@ class AdminActivity : AppCompatActivity() {
         binding.switchScheduleLockScreen.isEnabled = isOwner
         binding.switchScheduleLockScreen.isChecked = isOwner && prefs.isScheduleLockScreenNow
 
+        val eyeBreakEnabled = prefs.isEyeBreakEnabled
+        val workMin = prefs.breakWorkMinutes
+        val restMin = prefs.breakRestMinutes
+        binding.switchEyeBreak.isChecked = eyeBreakEnabled
+        binding.tvEyeBreakDesc.text = if (eyeBreakEnabled) {
+            getString(R.string.admin_eye_break_active_desc, workMin, restMin)
+        } else {
+            getString(R.string.admin_eye_break_desc)
+        }
+        binding.btnBreakWorkMinutes.text = getString(R.string.admin_eye_break_btn_work_fmt, workMin)
+        binding.btnBreakRestMinutes.text = getString(R.string.admin_eye_break_btn_rest_fmt, restMin)
+        binding.switchEyeBreakSound.isChecked = prefs.isEyeBreakSoundEnabled
+        binding.eyeBreakControlsBox.alpha = if (eyeBreakEnabled) 1.0f else 0.6f
+
+        val savedMsg = prefs.eyeBreakMessage
+        if (binding.etEyeBreakMessage.text?.toString() != savedMsg) {
+            binding.etEyeBreakMessage.setText(savedMsg)
+        }
+
         isUpdatingControlSwitches = false
     }
 
@@ -873,6 +1002,10 @@ class AdminActivity : AppCompatActivity() {
         val accentText = ContextCompat.getColor(
             this,
             if (isDark) R.color.dark_accent else R.color.light_accent
+        )
+        val strokeColor = ContextCompat.getColor(
+            this,
+            if (isDark) R.color.dark_card_stroke else R.color.light_card_stroke
         )
         val cardBg = if (isDark) R.drawable.bg_card_dark else R.drawable.bg_card_light
         val secondaryBtnBg = if (isDark) R.drawable.bg_button_secondary_dark else R.drawable.bg_button_secondary_light
@@ -940,6 +1073,8 @@ class AdminActivity : AppCompatActivity() {
             binding.tvFloatingHomeLabel,
             binding.tvScheduleLabel,
             binding.tvScheduleLockScreenLabel,
+            binding.tvEyeBreakLabel,
+            binding.tvEyeBreakSoundLabel,
             binding.tvImmersiveLabel
         ).forEach { it.setTextColor(primaryText) }
         listOf(
@@ -948,13 +1083,28 @@ class AdminActivity : AppCompatActivity() {
             binding.tvFloatingHomeDesc,
             binding.tvScheduleDesc,
             binding.tvScheduleLockScreenDesc,
+            binding.tvEyeBreakDesc,
+            binding.tvEyeBreakSoundDesc,
+            binding.tvEyeBreakMsgLabel,
             binding.tvImmersiveDesc
         ).forEach { it.setTextColor(secondaryText) }
 
-        listOf(binding.btnScheduleStartTime, binding.btnScheduleLockTime).forEach { btn ->
+        binding.dividerEyeBreak.setBackgroundColor(strokeColor)
+
+        listOf(
+            binding.btnScheduleStartTime,
+            binding.btnScheduleLockTime,
+            binding.btnBreakWorkMinutes,
+            binding.btnBreakRestMinutes,
+            binding.btnTestBreakSound
+        ).forEach { btn ->
             btn.setBackgroundResource(secondaryBtnBg)
             btn.setTextColor(primaryText)
         }
+
+        binding.etEyeBreakMessage.setBackgroundResource(inputBg)
+        binding.etEyeBreakMessage.setTextColor(primaryText)
+        binding.etEyeBreakMessage.setHintTextColor(secondaryText)
 
         binding.btnChangePin.setBackgroundResource(secondaryBtnBg)
         binding.btnChangePin.setTextColor(primaryText)

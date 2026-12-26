@@ -748,7 +748,7 @@
                     android:layout_height="wrap_content" />
             </LinearLayout>
 
-            <!-- Baris 5: Jadual Waktu Guna Tablet (Fasa 7) -->
+            <!-- Baris 5: Jadual Waktu Guna Tablet & Rehat Mata Berkala (Fasa 7 & Fasa 8) -->
             <LinearLayout
                 android:id="@+id/cardUsageScheduleRow"
                 android:layout_width="match_parent"
@@ -815,7 +815,7 @@
                             android:layout_marginEnd="8dp"
                             android:layout_weight="1"
                             android:background="@drawable/bg_button_secondary_dark"
-                            android:text="Mula: 08:00"
+                            android:text="Mula: 12:00"
                             android:textAllCaps="false"
                             android:textColor="@color/dark_text_primary"
                             android:textSize="13sp"
@@ -827,7 +827,7 @@
                             android:layout_height="42dp"
                             android:layout_weight="1"
                             android:background="@drawable/bg_button_secondary_dark"
-                            android:text="Kunci: 21:00"
+                            android:text="Kunci: 17:00"
                             android:textAllCaps="false"
                             android:textColor="@color/dark_text_primary"
                             android:textSize="13sp"
@@ -871,6 +871,179 @@
                             android:id="@+id/switchScheduleLockScreen"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content" />
+                    </LinearLayout>
+
+                    <!-- Pemisah Rehat Mata Berkala (Fasa 8) -->
+                    <View
+                        android:id="@+id/dividerEyeBreak"
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginTop="14dp"
+                        android:layout_marginBottom="14dp"
+                        android:background="@color/dark_card_stroke" />
+
+                    <!-- Suis Rehat Mata Berkala -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical"
+                            android:paddingEnd="12dp">
+
+                            <TextView
+                                android:id="@+id/tvEyeBreakLabel"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/admin_eye_break_title"
+                                android:textColor="@color/dark_text_primary"
+                                android:textSize="14sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvEyeBreakDesc"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="@string/admin_eye_break_desc"
+                                android:textColor="@color/dark_text_secondary"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+
+                        <androidx.appcompat.widget.SwitchCompat
+                            android:id="@+id/switchEyeBreak"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content" />
+                    </LinearLayout>
+
+                    <!-- Tetapan Tempoh, Bunyi & Mesej Rehat Mata -->
+                    <LinearLayout
+                        android:id="@+id/eyeBreakControlsBox"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:orientation="vertical">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal">
+
+                            <Button
+                                android:id="@+id/btnBreakWorkMinutes"
+                                android:layout_width="0dp"
+                                android:layout_height="40dp"
+                                android:layout_marginEnd="8dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_button_secondary_dark"
+                                android:text="Guna: 55 min"
+                                android:textAllCaps="false"
+                                android:textColor="@color/dark_text_primary"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+
+                            <Button
+                                android:id="@+id/btnBreakRestMinutes"
+                                android:layout_width="0dp"
+                                android:layout_height="40dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_button_secondary_dark"
+                                android:text="Rehat: 5 min"
+                                android:textAllCaps="false"
+                                android:textColor="@color/dark_text_primary"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <!-- Suis Bunyi Amaran + Butang Uji -->
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:orientation="vertical"
+                                android:paddingEnd="8dp">
+
+                                <TextView
+                                    android:id="@+id/tvEyeBreakSoundLabel"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="@string/admin_eye_break_sound_title"
+                                    android:textColor="@color/dark_text_primary"
+                                    android:textSize="14sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/tvEyeBreakSoundDesc"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="2dp"
+                                    android:text="@string/admin_eye_break_sound_desc"
+                                    android:textColor="@color/dark_text_secondary"
+                                    android:textSize="12sp" />
+                            </LinearLayout>
+
+                            <Button
+                                android:id="@+id/btnTestBreakSound"
+                                android:layout_width="wrap_content"
+                                android:layout_height="36dp"
+                                android:layout_marginEnd="8dp"
+                                android:background="@drawable/bg_button_secondary_dark"
+                                android:minWidth="56dp"
+                                android:paddingStart="12dp"
+                                android:paddingEnd="12dp"
+                                android:text="@string/admin_eye_break_btn_test_sound"
+                                android:textAllCaps="false"
+                                android:textColor="@color/dark_text_primary"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+
+                            <androidx.appcompat.widget.SwitchCompat
+                                android:id="@+id/switchEyeBreakSound"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content" />
+                        </LinearLayout>
+
+                        <!-- Mesej Amaran Rehat Mata -->
+                        <TextView
+                            android:id="@+id/tvEyeBreakMsgLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:text="@string/admin_eye_break_msg_label"
+                            android:textColor="@color/dark_text_secondary"
+                            android:textSize="12sp" />
+
+                        <EditText
+                            android:id="@+id/etEyeBreakMessage"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:background="@drawable/bg_input_dark"
+                            android:hint="@string/eye_break_default_message"
+                            android:imeOptions="actionDone"
+                            android:inputType="textCapSentences|textMultiLine"
+                            android:maxLength="140"
+                            android:maxLines="3"
+                            android:minHeight="44dp"
+                            android:paddingStart="12dp"
+                            android:paddingTop="10dp"
+                            android:paddingEnd="12dp"
+                            android:paddingBottom="10dp"
+                            android:textColor="@color/dark_text_primary"
+                            android:textColorHint="@color/dark_text_secondary"
+                            android:textSize="13sp" />
                     </LinearLayout>
                 </LinearLayout>
             </LinearLayout>

@@ -152,7 +152,7 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/clockContainer" />
 
-    <!-- Skrin Waktu Rehat (Jadual Kunci Automatik) -->
+    <!-- Skrin Waktu Rehat & Rehat Mata Berkala -->
     <LinearLayout
         android:id="@+id/layoutRestMode"
         android:layout_width="0dp"
@@ -160,7 +160,7 @@
         android:layout_marginTop="24dp"
         android:gravity="center"
         android:orientation="vertical"
-        android:padding="24dp"
+        android:padding="20dp"
         android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
@@ -175,9 +175,9 @@
             android:gravity="center"
             android:orientation="vertical"
             android:paddingStart="28dp"
-            android:paddingTop="32dp"
+            android:paddingTop="28dp"
             android:paddingEnd="28dp"
-            android:paddingBottom="32dp">
+            android:paddingBottom="28dp">
 
             <ImageView
                 android:id="@+id/ivRestModeIcon"
@@ -190,12 +190,26 @@
                 android:id="@+id/tvRestModeTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
+                android:layout_marginTop="14dp"
                 android:gravity="center"
                 android:text="@string/rest_mode_title"
                 android:textColor="@color/dark_text_primary"
                 android:textSize="24sp"
                 android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvRestModeCountdown"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:fontFamily="sans-serif-medium"
+                android:fontFeatureSettings="tnum"
+                android:gravity="center"
+                android:text="05:00"
+                android:textColor="@color/dark_accent"
+                android:textSize="38sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
 
             <TextView
                 android:id="@+id/tvRestModeMessage"
@@ -211,7 +225,7 @@
                 android:id="@+id/tvRestModeAdminHint"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
+                android:layout_marginTop="18dp"
                 android:gravity="center"
                 android:text="@string/rest_mode_admin_hint"
                 android:textColor="@color/dark_text_secondary"

@@ -16,17 +16,17 @@ class ScheduleAlarmReceiver : BroadcastReceiver() {
         val appCtx = context.applicationContext
         val prefs = LauncherPrefs(appCtx)
 
-        // Jadualkan semula penggera hari berikutnya dengan segera
-        UsageScheduleManager.scheduleNextAlarms(appCtx, prefs)
+        val now = System.currentTimeMillis()
+        // Gunakan penimbal +5 saat bagi mengelakkan penggera awal beberapa milisaat menjadual semula titik sama
+        val stateCheck = UsageScheduleManager.evaluateState(prefs, now + 5_000L)
+        UsageScheduleManager.scheduleNextAlarms(appCtx, prefs, now + 5_000L)
 
         when (action) {
             UsageScheduleManager.ACTION_SCHEDULE_LOCK -> {
-                if (!UsageScheduleManager.isCurrentlyLocked(prefs)) return
+                if (stateCheck.mode != ScheduleMode.MAIN_LOCK) return
 
-                // Sorokkan butang terapung supaya tidak kekal atas skrin
                 FloatingHomeOverlay.hide(appCtx)
 
-                // Jangan ganggu ibu bapa jika Panel Admin sedang dibuka (contoh semasa kemas kini APK)
                 if (AdminActivity.isAdminVisible) {
                     notifyLauncherStateChanged(appCtx)
                     return
@@ -35,7 +35,6 @@ class ScheduleAlarmReceiver : BroadcastReceiver() {
                 val pm = appCtx.getSystemService(Context.POWER_SERVICE) as? PowerManager
                 val isScreenOn = pm?.isInteractive ?: true
 
-                // Tarik skrin keluar daripada aplikasi budak kembali ke Skrin Waktu Rehat MTKLauncher
                 val homeIntent = Intent(appCtx, MainActivity::class.java).apply {
                     addFlags(
                         Intent.FLAG_ACTIVITY_NEW_TASK or
@@ -58,6 +57,47 @@ class ScheduleAlarmReceiver : BroadcastReceiver() {
                 notifyLauncherStateChanged(appCtx)
             }
 
+            UsageScheduleManager.ACTION_EYE_BREAK_START -> {
+                if (stateCheck.mode != ScheduleMode.EYE_BREAK) return
+
+                FloatingHomeOverlay.hide(appCtx)
+
+                if (AdminActivity.isAdminVisible) {
+                    notifyLauncherStateChanged(appCtx)
+                    return
+                }
+
+                val pm = appCtx.getSystemService(Context.POWER_SERVICE) as? PowerManager
+                val isScreenOn = pm?.isInteractive ?: true
+
+                // Tarik skrin pulang ke Skrin Rehat Mata (biarkan skrin menyala supaya anak nampak mesej)
+                val homeIntent = Intent(appCtx, MainActivity::class.java).apply {
+                    addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                            Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+                    )
+                    putExtra(
+                        UsageScheduleManager.EXTRA_PLAY_BREAK_SOUND,
+                        isScreenOn && prefs.isEyeBreakSoundEnabled
+                    )
+                    putExtra(
+                        UsageScheduleManager.EXTRA_BREAK_END_MILLIS,
+                        stateCheck.endMillis
+                    )
+                }
+                try {
+                    appCtx.startActivity(homeIntent)
+                } catch (_: Exception) {
+                }
+                if (isScreenOn && prefs.isEyeBreakSoundEnabled) {
+                    BreakSoundPlayer.playOnceForBreak(appCtx, stateCheck.endMillis)
+                }
+                notifyLauncherStateChanged(appCtx)
+            }
+
+            UsageScheduleManager.ACTION_EYE_BREAK_END,
             UsageScheduleManager.ACTION_SCHEDULE_UNLOCK -> {
                 notifyLauncherStateChanged(appCtx)
             }

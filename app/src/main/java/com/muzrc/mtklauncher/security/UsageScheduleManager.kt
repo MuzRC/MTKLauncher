@@ -9,36 +9,102 @@ import com.muzrc.mtklauncher.data.LauncherPrefs
 import java.util.Calendar
 import java.util.Locale
 
+enum class ScheduleMode {
+    ALLOWED,
+    EYE_BREAK,
+    MAIN_LOCK
+}
+
+data class ScheduleState(
+    val mode: ScheduleMode,
+    val endMillis: Long = 0L,
+    val remainingMillis: Long = 0L,
+    val nextUnlockMinutes: Int = 0
+)
+
 object UsageScheduleManager {
 
     const val ACTION_SCHEDULE_LOCK = "com.muzrc.mtklauncher.action.SCHEDULE_LOCK"
     const val ACTION_SCHEDULE_UNLOCK = "com.muzrc.mtklauncher.action.SCHEDULE_UNLOCK"
+    const val ACTION_EYE_BREAK_START = "com.muzrc.mtklauncher.action.EYE_BREAK_START"
+    const val ACTION_EYE_BREAK_END = "com.muzrc.mtklauncher.action.EYE_BREAK_END"
     const val ACTION_SCHEDULE_STATE_CHANGED = "com.muzrc.mtklauncher.action.SCHEDULE_STATE_CHANGED"
+
     const val EXTRA_LOCK_SCREEN_NOW = "extra_lock_screen_now"
+    const val EXTRA_PLAY_BREAK_SOUND = "extra_play_break_sound"
+    const val EXTRA_BREAK_END_MILLIS = "extra_break_end_millis"
 
     private const val REQ_ALARM_LOCK = 701
     private const val REQ_ALARM_UNLOCK = 702
+    private const val REQ_ALARM_BREAK_START = 703
+    private const val REQ_ALARM_BREAK_END = 704
+
+    private data class ActiveWindow(
+        val startMillis: Long,
+        val endMillis: Long
+    )
+
+    fun evaluateState(
+        prefs: LauncherPrefs,
+        nowMillis: Long = System.currentTimeMillis()
+    ): ScheduleState {
+        if (!prefs.isScheduleEnabled) {
+            return ScheduleState(mode = ScheduleMode.ALLOWED)
+        }
+        val startMin = prefs.scheduleStartMinutes
+        val lockMin = prefs.scheduleLockMinutes
+        if (startMin == lockMin) {
+            return ScheduleState(mode = ScheduleMode.ALLOWED)
+        }
+
+        val activeWindow = findActiveWindow(startMin, lockMin, nowMillis)
+        if (activeWindow == null) {
+            val nextUnlockMs = computeNextOccurrenceMillis(startMin, nowMillis)
+            return ScheduleState(
+                mode = ScheduleMode.MAIN_LOCK,
+                endMillis = nextUnlockMs,
+                remainingMillis = (nextUnlockMs - nowMillis).coerceAtLeast(0L),
+                nextUnlockMinutes = startMin
+            )
+        }
+
+        if (prefs.isEyeBreakEnabled) {
+            val workMs = prefs.breakWorkMinutes * 60_000L
+            val restMs = prefs.breakRestMinutes * 60_000L
+            val cycleMs = workMs + restMs
+            if (workMs > 0L && restMs > 0L && cycleMs > 0L) {
+                val elapsedMs = (nowMillis - activeWindow.startMillis).coerceAtLeast(0L)
+                val cycleIndex = elapsedMs / cycleMs
+                val posInCycleMs = elapsedMs % cycleMs
+
+                if (posInCycleMs >= workMs) {
+                    val rawBreakEnd = activeWindow.startMillis + (cycleIndex + 1L) * cycleMs
+                    val breakEndMillis = minOf(rawBreakEnd, activeWindow.endMillis)
+                    val endCal = Calendar.getInstance().apply { timeInMillis = breakEndMillis }
+                    val endMinOfDay = endCal.get(Calendar.HOUR_OF_DAY) * 60 + endCal.get(Calendar.MINUTE)
+                    return ScheduleState(
+                        mode = ScheduleMode.EYE_BREAK,
+                        endMillis = breakEndMillis,
+                        remainingMillis = (breakEndMillis - nowMillis).coerceAtLeast(0L),
+                        nextUnlockMinutes = endMinOfDay
+                    )
+                }
+            }
+        }
+
+        return ScheduleState(
+            mode = ScheduleMode.ALLOWED,
+            endMillis = activeWindow.endMillis,
+            remainingMillis = (activeWindow.endMillis - nowMillis).coerceAtLeast(0L),
+            nextUnlockMinutes = startMin
+        )
+    }
 
     fun isCurrentlyLocked(
         prefs: LauncherPrefs,
         nowMillis: Long = System.currentTimeMillis()
     ): Boolean {
-        if (!prefs.isScheduleEnabled) return false
-        val startMin = prefs.scheduleStartMinutes
-        val lockMin = prefs.scheduleLockMinutes
-        if (startMin == lockMin) return false
-
-        val cal = Calendar.getInstance().apply { timeInMillis = nowMillis }
-        val currentMin = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
-
-        val isAllowed = if (startMin < lockMin) {
-            // Contoh biasa: mula 08:00, kunci 21:00 -> dibenarkan antara 08:00..20:59
-            currentMin in startMin until lockMin
-        } else {
-            // Contoh rentas tengah malam: mula 20:00, kunci 06:00 -> dibenarkan 20:00..23:59 atau 00:00..05:59
-            currentMin >= startMin || currentMin < lockMin
-        }
-        return !isAllowed
+        return evaluateState(prefs, nowMillis).mode != ScheduleMode.ALLOWED
     }
 
     fun formatMinutes(totalMinutes: Int): String {
@@ -48,17 +114,44 @@ object UsageScheduleManager {
         return String.format(Locale.US, "%02d:%02d", hour, minute)
     }
 
-    fun scheduleNextAlarms(context: Context, prefs: LauncherPrefs) {
+    fun formatMillisAsClock(timeMillis: Long): String {
+        val cal = Calendar.getInstance().apply { timeInMillis = timeMillis }
+        return String.format(
+            Locale.US,
+            "%02d:%02d",
+            cal.get(Calendar.HOUR_OF_DAY),
+            cal.get(Calendar.MINUTE)
+        )
+    }
+
+    fun formatCountdown(remainingMillis: Long): String {
+        val totalSeconds = ((remainingMillis + 999L) / 1000L).coerceAtLeast(0L)
+        val hours = totalSeconds / 3600L
+        val minutes = (totalSeconds % 3600L) / 60L
+        val seconds = totalSeconds % 60L
+        return if (hours > 0L) {
+            String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, seconds)
+        } else {
+            String.format(Locale.US, "%02d:%02d", minutes, seconds)
+        }
+    }
+
+    fun scheduleNextAlarms(
+        context: Context,
+        prefs: LauncherPrefs,
+        nowMillis: Long = System.currentTimeMillis()
+    ) {
         cancelAlarms(context)
         if (!prefs.isScheduleEnabled) return
-        if (prefs.scheduleStartMinutes == prefs.scheduleLockMinutes) return
+        val startMin = prefs.scheduleStartMinutes
+        val lockMin = prefs.scheduleLockMinutes
+        if (startMin == lockMin) return
 
         val appCtx = context.applicationContext
         val am = appCtx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
-        val now = System.currentTimeMillis()
 
-        val nextLockMillis = computeNextOccurrenceMillis(prefs.scheduleLockMinutes, now)
-        val nextUnlockMillis = computeNextOccurrenceMillis(prefs.scheduleStartMinutes, now)
+        val nextLockMillis = computeNextOccurrenceMillis(lockMin, nowMillis)
+        val nextUnlockMillis = computeNextOccurrenceMillis(startMin, nowMillis)
 
         setExactSafe(
             am = am,
@@ -70,6 +163,32 @@ object UsageScheduleManager {
             triggerAtMillis = nextUnlockMillis,
             pendingIntent = buildAlarmPendingIntent(appCtx, ACTION_SCHEDULE_UNLOCK, REQ_ALARM_UNLOCK)
         )
+
+        if (prefs.isEyeBreakEnabled) {
+            val (nextBreakStart, nextBreakEnd) = computeNextEyeBreakPair(prefs, nowMillis)
+            if (nextBreakStart != null && nextBreakStart > nowMillis + 1_000L) {
+                setExactSafe(
+                    am = am,
+                    triggerAtMillis = nextBreakStart,
+                    pendingIntent = buildAlarmPendingIntent(
+                        appCtx,
+                        ACTION_EYE_BREAK_START,
+                        REQ_ALARM_BREAK_START
+                    )
+                )
+            }
+            if (nextBreakEnd != null && nextBreakEnd > nowMillis + 1_000L) {
+                setExactSafe(
+                    am = am,
+                    triggerAtMillis = nextBreakEnd,
+                    pendingIntent = buildAlarmPendingIntent(
+                        appCtx,
+                        ACTION_EYE_BREAK_END,
+                        REQ_ALARM_BREAK_END
+                    )
+                )
+            }
+        }
     }
 
     fun cancelAlarms(context: Context) {
@@ -78,8 +197,133 @@ object UsageScheduleManager {
         try {
             am.cancel(buildAlarmPendingIntent(appCtx, ACTION_SCHEDULE_LOCK, REQ_ALARM_LOCK))
             am.cancel(buildAlarmPendingIntent(appCtx, ACTION_SCHEDULE_UNLOCK, REQ_ALARM_UNLOCK))
+            am.cancel(buildAlarmPendingIntent(appCtx, ACTION_EYE_BREAK_START, REQ_ALARM_BREAK_START))
+            am.cancel(buildAlarmPendingIntent(appCtx, ACTION_EYE_BREAK_END, REQ_ALARM_BREAK_END))
         } catch (_: Exception) {
         }
+    }
+
+    private fun computeNextEyeBreakPair(
+        prefs: LauncherPrefs,
+        nowMillis: Long
+    ): Pair<Long?, Long?> {
+        val startMin = prefs.scheduleStartMinutes
+        val lockMin = prefs.scheduleLockMinutes
+        val workMs = prefs.breakWorkMinutes * 60_000L
+        val restMs = prefs.breakRestMinutes * 60_000L
+        val cycleMs = workMs + restMs
+        if (workMs <= 0L || restMs <= 0L || cycleMs <= 0L) return null to null
+
+        val activeWindow = findActiveWindow(startMin, lockMin, nowMillis)
+            ?: buildNextActiveWindow(startMin, lockMin, nowMillis)
+
+        var nextBreakStart: Long? = null
+        var nextBreakEnd: Long? = null
+
+        val elapsedMs = (nowMillis - activeWindow.startMillis).coerceAtLeast(0L)
+        val currentCycle = elapsedMs / cycleMs
+
+        // Semak kitaran semasa & kitaran seterusnya dalam tetingkap aktif
+        for (idx in currentCycle..(currentCycle + 2L)) {
+            val bStart = activeWindow.startMillis + idx * cycleMs + workMs
+            val bEnd = minOf(activeWindow.startMillis + (idx + 1L) * cycleMs, activeWindow.endMillis)
+
+            if (bStart >= activeWindow.endMillis) {
+                break
+            }
+            if (nextBreakStart == null && bStart > nowMillis + 1_000L) {
+                nextBreakStart = bStart
+            }
+            // Jangan daftar BREAK_END tepat pada waktu kunci utama (ACTION_SCHEDULE_LOCK sudah menguruskannya)
+            if (nextBreakEnd == null && bEnd < activeWindow.endMillis && bEnd > nowMillis + 1_000L) {
+                nextBreakEnd = bEnd
+            }
+            if (nextBreakStart != null && nextBreakEnd != null) {
+                break
+            }
+        }
+
+        // Jika tiada lagi rehat berbaki dalam tetingkap hari ini, kira rehat pertama untuk tetingkap esok
+        if (nextBreakStart == null) {
+            val nextWindow = buildNextActiveWindow(startMin, lockMin, activeWindow.endMillis)
+            val firstBreakStart = nextWindow.startMillis + workMs
+            if (firstBreakStart < nextWindow.endMillis) {
+                nextBreakStart = firstBreakStart
+                if (nextBreakEnd == null) {
+                    val firstBreakEnd = minOf(nextWindow.startMillis + cycleMs, nextWindow.endMillis)
+                    if (firstBreakEnd < nextWindow.endMillis) {
+                        nextBreakEnd = firstBreakEnd
+                    }
+                }
+            }
+        }
+
+        return nextBreakStart to nextBreakEnd
+    }
+
+    private fun findActiveWindow(
+        startMin: Int,
+        lockMin: Int,
+        nowMillis: Long
+    ): ActiveWindow? {
+        val durationMs = computeActiveDurationMinutes(startMin, lockMin) * 60_000L
+        val todayStart = buildDayMinuteMillis(nowMillis, dayOffset = 0, minutesOfDay = startMin)
+
+        if (startMin < lockMin) {
+            val todayEnd = todayStart + durationMs
+            return if (nowMillis in todayStart until todayEnd) {
+                ActiveWindow(todayStart, todayEnd)
+            } else {
+                null
+            }
+        } else {
+            val yesterdayStart = buildDayMinuteMillis(nowMillis, dayOffset = -1, minutesOfDay = startMin)
+            val yesterdayEnd = yesterdayStart + durationMs
+            if (nowMillis in yesterdayStart until yesterdayEnd) {
+                return ActiveWindow(yesterdayStart, yesterdayEnd)
+            }
+            val todayEnd = todayStart + durationMs
+            if (nowMillis in todayStart until todayEnd) {
+                return ActiveWindow(todayStart, todayEnd)
+            }
+            return null
+        }
+    }
+
+    private fun buildNextActiveWindow(
+        startMin: Int,
+        lockMin: Int,
+        afterMillis: Long
+    ): ActiveWindow {
+        val durationMs = computeActiveDurationMinutes(startMin, lockMin) * 60_000L
+        val nextStart = computeNextOccurrenceMillis(startMin, afterMillis)
+        return ActiveWindow(nextStart, nextStart + durationMs)
+    }
+
+    private fun computeActiveDurationMinutes(startMin: Int, lockMin: Int): Int {
+        return if (startMin < lockMin) {
+            lockMin - startMin
+        } else {
+            (1440 - startMin) + lockMin
+        }
+    }
+
+    private fun buildDayMinuteMillis(
+        baseMillis: Long,
+        dayOffset: Int,
+        minutesOfDay: Int
+    ): Long {
+        val cal = Calendar.getInstance().apply {
+            timeInMillis = baseMillis
+            if (dayOffset != 0) {
+                add(Calendar.DAY_OF_YEAR, dayOffset)
+            }
+            set(Calendar.HOUR_OF_DAY, minutesOfDay / 60)
+            set(Calendar.MINUTE, minutesOfDay % 60)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        return cal.timeInMillis
     }
 
     private fun computeNextOccurrenceMillis(targetMinutes: Int, nowMillis: Long): Long {
