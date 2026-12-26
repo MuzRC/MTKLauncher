@@ -40,6 +40,7 @@ class MainActivity : AppCompatActivity() {
     private var clockTapCount = 0
     private var firstClockTapElapsed = 0L
     private var isPinDialogShowing = false
+    private var isOpeningAdmin = false
 
     private val timeAndBatteryReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -97,24 +98,33 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        isOpeningAdmin = false
         applyOrientationLock()
         applyTheme()
         applyImmersiveMode()
         DeviceOwnerManager.syncPoliciesIfDeviceOwner(this, prefs)
         loadApps()
         ensureAdminPinSetup()
+        syncLockTaskIfNeeded()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) {
             applyImmersiveMode()
+            syncLockTaskIfNeeded()
         }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         gridLayoutManager.spanCount = calculateSpanCount(newConfig)
+    }
+
+    private fun syncLockTaskIfNeeded() {
+        if (!isOpeningAdmin && !isPinDialogShowing && prefs.hasPin()) {
+            DeviceOwnerManager.startLockTaskIfEnabled(this, prefs)
+        }
     }
 
     private fun ensureAdminPinSetup() {
@@ -131,6 +141,7 @@ class MainActivity : AppCompatActivity() {
                         getString(R.string.pin_setup_success),
                         Toast.LENGTH_SHORT
                     ).show()
+                    syncLockTaskIfNeeded()
                 }
             ).show()
         }
@@ -190,6 +201,9 @@ class MainActivity : AppCompatActivity() {
             prefs = prefs,
             mode = PinGateDialog.Mode.VERIFY,
             onSuccess = {
+                // Lepaskan Mod Lock Task sementara supaya Panel Admin boleh buka Settings, Wi-Fi & Pemasang APK
+                isOpeningAdmin = true
+                DeviceOwnerManager.stopLockTaskSafe(this)
                 startActivity(Intent(this, AdminActivity::class.java))
             }
         ).show()

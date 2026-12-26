@@ -38,23 +38,27 @@ Tema UI       : Dwi-Tema (Dark Midnight Lalai & Soft Day, Tukar di Panel Admin)
   * Tetapan Kali Pertama: Aplikasi meminta penciptaan PIN Admin (4-6 digit + pengesahan) sebaik pertama kali dibuka jika PIN belum wujud.
   * Pintu Rahsia: Ketuk Jam 5 kali dalam 3 saat untuk buka Dialog PIN Admin (PinGateDialog.kt).
   * Keselamatan PIN (PinSecurity.kt): Disimpan secara hash SHA-256 (10,000 pusingan) + salt 16-byte rawak dengan perbandingan masa tetap (MessageDigest.isEqual); sekatan automatik 30 saat (SystemClock.elapsedRealtime) jika salah 5 kali berturut-turut beserta animasi gegar.
-  * Panel Kawalan Admin (AdminActivity.kt): Susunan 1-baris lapang merangkumi kedudukan atas Semak Kemaskini, kawalan Mod Device Owner, 3 pintasan pantas (Wi-Fi, Settings, Pelancar Asal/Home App), suis Dwi-Tema Gelap/Cerah, kunci orientasi (Auto / Landskap / Potret), suis Mod Imersif sembunyi bar status, butang Tukar PIN, dan senarai penuh app dengan kotak carian + suis On/Off whitelist.
-- Semakan Sistem In-App Updater (Peraturan 8 - DISAHKAN AKTIF FASA 3 & KEKAL FASA 4):
+  * Panel Kawalan Admin (AdminActivity.kt): Susunan 1-baris lapang merangkumi kedudukan atas Semak Kemaskini, kawalan Mod Device Owner (3 suis + Lepas Status), 3 pintasan pantas (Wi-Fi, Settings, Pelancar Asal/Home App), suis Dwi-Tema Gelap/Cerah, kunci orientasi (Auto / Landskap / Potret), suis Mod Imersif sembunyi bar status, butang Tukar PIN, dan senarai penuh app dengan kotak carian + suis On/Off whitelist.
+- Semakan Sistem In-App Updater (Peraturan 8 - DISAHKAN AKTIF FASA 3 & SERASI FASA 5):
   * Butang manual "Semak Kemaskini" + "Muat Turun" / "Batal Muat Turun" + "Pasang APK Tersimpan" terletak di kedudukan utama atas dalam AdminActivity.kt (merujuk version.json rasmi dari GitHub MuzRC/MTKLauncher menggunakan org.json.JSONObject tanpa pustaka berat).
   * ApkDownloadService.kt jalankan muat turun berterusan di Foreground Service (dataSync) bersama PARTIAL_WAKE_LOCK dan WifiLock walaupun skrin dimatikan (screen off), menyokong ubah hala (redirect) GitHub Releases, bar kemajuan langsung (dikekang kadar kemas kini untuk cip MT6750), dan pembersihan APK lama automatik.
   * ApkInstaller.kt laksana auto-install satu kali (tryAutoInstallOnce) secara tidak menyekat (non-blocking Handler) melalui FileProvider selepas muat turun selesai, lengkap dengan semakan izin canRequestPackageInstalls() serta bendera anti-gandaan untuk mengelakkan aplikasi membeku (install freeze).
-- Mod Device Owner / Kunci Ketat Kiosk (AKTIF FASA 4):
+  * Serasi penuh dengan Mod Lock Task Fasa 5: Lock Task dilepaskan secara automatik sebaik memasuki Panel Admin supaya pemasang APK sistem (PackageInstaller) berjalan lancar tanpa disekat.
+- Mod Device Owner / Kunci Ketat Kiosk (DISAHKAN AKTIF FASA 4 & DIPERKUKUH FASA 5):
   * MtkDeviceAdminReceiver.kt + res/xml/device_admin_receiver.xml didaftar dalam AndroidManifest.xml untuk pengaktifan ADB: adb shell dpm set-device-owner com.muzrc.mtklauncher/.security.MtkDeviceAdminReceiver
+  * Profil tambahan Guest (UserInfo{10:Guest:14}) pada tablet ZMX XT30J telah dipadam (pm remove-user 10) sebelum dpm set-device-owner berjaya disahkan.
   * DeviceOwnerManager.kt menguruskan:
-    - Kunci Bar Notifikasi (setStatusBarDisabled): mematikan terus leretan panel notifikasi & Quick Settings di seluruh tablet (termasuk dalam YouTube Kids dan ChatGPT) tanpa mengganggu akses Settings dari Panel Admin.
+    - Kunci Bar Notifikasi (setStatusBarDisabled): mematikan terus leretan panel notifikasi & Quick Settings di seluruh tablet tanpa mengganggu akses Settings dari Panel Admin.
     - Kunci Pelancar Kekal (addPersistentPreferredActivity): mengikat MTKLauncher sebagai HOME kekal merentasi restart dan kemas kini APK; dilepaskan secara automatik sementara jika admin tekan butang "Pelancar Asal".
+    - Kunci Recent Items / Mod Lock Task (FASA 5): mendaftarkan MTKLauncher + semua aplikasi whitelist ke dalam setLockTaskPackages() (dan setLockTaskFeatures pada Android 9+ bagi mengekalkan Home sambil menyembunyikan Overview/Recent Items; pada Android 8.0 kedua-dua Recent Items dan Home disembunyikan dan pengguna guna Back untuk pulang). Mengaktifkan startLockTask() secara automatik di Skrin Budak, melepaskan sementara (stopLockTask) sebaik masuk Panel Admin, dan menyelaraskan semula senarai pakej setiap kali whitelist diubah.
     - Penyelarasan automatik polisi pada onCreate/onResume MainActivity dan onEnabled receiver.
-    - Butang selamat "Lepas Status Device Owner" dengan dialog pengesahan yang membuka semua sekatan dan memanggil clearDeviceOwnerApp() sebelum nyahpasang.
-- Pengoptimuman R8 (DIRANCANG PASCA-FASA 4):
-  * Diaktifkan selepas Fasa 4 lulus ujian penuh pada tablet (isMinifyEnabled + isShrinkResources) untuk mengecilkan APK dan melajukan cold start pada MT6750.
+    - Butang selamat "Lepas Status Device Owner" dengan dialog pengesahan yang menghentikan Lock Task, membuka semua sekatan, dan memanggil clearDeviceOwnerApp() sebelum nyahpasang.
+- Pengoptimuman R8 (AKTIF FASA 5):
+  * isMinifyEnabled = true dan isShrinkResources = true diaktifkan pada build release dalam app/build.gradle.kts.
+  * app/proguard-rules.pro melindungi BuildConfig, MainActivity, AdminActivity, MtkDeviceAdminReceiver, ApkDownloadService, kelas ViewBinding, model In-App Updater, dan FileProvider bagi mengecilkan saiz APK serta melajukan cold start pada cip MT6750.
 
 ------------------------------------------------------------
-2. STRUKTUR DIREKTORI SEMASA (FASA 4)
+2. STRUKTUR DIREKTORI SEMASA (FASA 5)
 ------------------------------------------------------------
 MTKLauncher/
 ├── .github/
@@ -136,28 +140,28 @@ MTKLauncher/
 - FASA 1 + PATCH 1 (BUILD HIJAU): Rangka projek Android ringan (Kotlin + XML View), workflow GitHub Actions build-apk.yml rasmi MTKLauncher, dokumen handoff.txt, ikon pelancar vektor, AndroidManifest berdaftar sebagai HOME Launcher, Skrin Utama Budak Dwi-Tema dengan Jam/Tarikh, status Wi-Fi & Bateri dinamik, dan grid kad terkunci mati.
 - FASA 2 (BUILD HIJAU): Enjin keselamatan PIN (PinSecurity SHA-256 + salt), Dialog PIN Admin (setup kali pertama, pengesahan ketuk Jam 5x, tukar PIN, sekatan 30 saat jika salah 5x), dan Panel Kawalan Admin penuh (senarai whitelist app + carian, suis tema Gelap/Cerah, kunci orientasi Auto/Landskap/Potret, mod imersif sembunyi bar status, serta pintasan Wi-Fi / Settings / Pelancar Asal).
 - FASA 3 (BUILD HIJAU): Sistem In-App Updater lengkap dalam Panel Admin (UpdateModels, UpdateManager, ApkDownloadService ForegroundService dataSync + PARTIAL_WAKE_LOCK + WifiLock untuk muat turun berterusan walaupun skrin padam, ApkInstaller auto-install satu-kali anti-freeze melalui FileProvider + semakan izin sumber tidak diketahui, paparan nota keluaran, bar kemajuan langsung, dan butang Pasang APK Tersimpan).
-- FASA 4: Mod Device Owner (MtkDeviceAdminReceiver + DeviceOwnerManager) dengan paparan status aktif/belum aktif, suis Kunci Bar Notifikasi (setStatusBarDisabled), suis Kunci Pelancar Kekal (addPersistentPreferredActivity), pelepasan sementara automatik apabila menekan butang Pelancar Asal, dan butang selamat Lepas Status Device Owner dengan dialog pengesahan.
+- FASA 4 (DISAHKAN AKTIF DI PERANTI): Mod Device Owner (MtkDeviceAdminReceiver + DeviceOwnerManager) berjaya diaktifkan pada tablet ZMX XT30J selepas membuang profil Guest (user 10), lengkap dengan suis Kunci Bar Notifikasi, suis Kunci Pelancar Kekal, pelepasan sementara automatik apabila menekan butang Pelancar Asal, dan butang selamat Lepas Status Device Owner.
+- FASA 5 (DIJANA DALAM ZIP): Penambahan suis Kunci Recent Items (Mod Lock Task / Kiosk) yang menyekat Recent/Overview di semua aplikasi whitelist dengan pelepasan automatik sementara apabila memasuki Panel Admin, serta pengaktifan penuh pengoptimuman R8 (isMinifyEnabled + isShrinkResources + proguard-rules.pro).
 
 [SEDANG DILAKSANAKAN]
-- Ujian binaan (compile) Fasa 4 di GitHub Actions serta pengaktifan dan ujian lapangan Mod Device Owner pada tablet ZMX XT30J.
+- Push pakej ZIP Fasa 5 ke GitHub untuk binaan APK release R8, pasang melalui In-App Updater di tablet ZMX XT30J, dan uji suis Kunci Recent Items (termasuk akses Panel Admin, Settings, serta pelancaran aplikasi whitelist).
 
 [DALAM PERANCANGAN]
-- PASCA-FASA 4: Pengaktifan R8 (isMinifyEnabled & isShrinkResources) selepas Fasa 4 lulus ujian lapangan untuk mengecilkan APK dan melajukan cold start pada cip MT6750.
+- Ujian kestabilan lapangan jangka panjang pada tablet ZMX XT30J (mematikan USB debugging selepas semua ujian lulus dan semakan sebarang penambahbaikan UX tambahan jika diperlukan).
 
 ------------------------------------------------------------
-4. REKOD PERUBAHAN STRUKTUR FAIL (FASA 4)
+4. REKOD PERUBAHAN STRUKTUR FAIL (FASA 5 - LOCK TASK & R8)
 ------------------------------------------------------------
 [DITAMBAH]
-- app/src/main/java/com/muzrc/mtklauncher/security/DeviceOwnerManager.kt
-- app/src/main/java/com/muzrc/mtklauncher/security/MtkDeviceAdminReceiver.kt
-- app/src/main/res/drawable/bg_button_danger.xml
-- app/src/main/res/xml/device_admin_receiver.xml
+- Tiada
 
 [DIUBAH]
-- app/src/main/AndroidManifest.xml
-- app/src/main/java/com/muzrc/mtklauncher/AdminActivity.kt
-- app/src/main/java/com/muzrc/mtklauncher/MainActivity.kt
+- app/build.gradle.kts
+- app/proguard-rules.pro
 - app/src/main/java/com/muzrc/mtklauncher/data/LauncherPrefs.kt
+- app/src/main/java/com/muzrc/mtklauncher/security/DeviceOwnerManager.kt
+- app/src/main/java/com/muzrc/mtklauncher/MainActivity.kt
+- app/src/main/java/com/muzrc/mtklauncher/AdminActivity.kt
 - app/src/main/res/layout/activity_admin.xml
 - app/src/main/res/values/strings.xml
 - handoff.txt

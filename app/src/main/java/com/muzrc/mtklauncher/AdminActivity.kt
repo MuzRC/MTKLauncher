@@ -64,6 +64,9 @@ class AdminActivity : AppCompatActivity() {
         repository = AppRepository(this, prefs)
         updateManager = UpdateManager(this, prefs)
 
+        // Pastikan Mod Lock Task dilepaskan semasa berada dalam Panel Admin
+        DeviceOwnerManager.stopLockTaskSafe(this)
+
         applyOrientationSetting()
         setupUpdaterSection()
         setupDeviceOwnerSection()
@@ -82,6 +85,7 @@ class AdminActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        DeviceOwnerManager.stopLockTaskSafe(this)
         refreshSavedApkState()
         refreshDeviceOwnerUi()
 
@@ -174,6 +178,28 @@ class AdminActivity : AppCompatActivity() {
             }
         }
 
+        binding.switchLockRecentItems.setOnCheckedChangeListener { _, isChecked ->
+            if (isUpdatingDeviceOwnerSwitches) return@setOnCheckedChangeListener
+            if (!DeviceOwnerManager.isDeviceOwner(this)) {
+                revertDeviceOwnerSwitches()
+                Toast.makeText(this, getString(R.string.do_err_not_active), Toast.LENGTH_SHORT).show()
+                return@setOnCheckedChangeListener
+            }
+
+            val ok = DeviceOwnerManager.setRecentItemsLocked(this, prefs, isChecked)
+            if (ok) {
+                val msg = if (isChecked) {
+                    R.string.do_recent_items_locked_toast
+                } else {
+                    R.string.do_recent_items_unlocked_toast
+                }
+                Toast.makeText(this, getString(msg), Toast.LENGTH_SHORT).show()
+            } else {
+                revertDeviceOwnerSwitches()
+                Toast.makeText(this, getString(R.string.do_err_apply_policy), Toast.LENGTH_SHORT).show()
+            }
+        }
+
         binding.btnReleaseDeviceOwner.setOnClickListener {
             confirmReleaseDeviceOwner()
         }
@@ -191,8 +217,10 @@ class AdminActivity : AppCompatActivity() {
             binding.tvDeviceOwnerHint.visibility = View.GONE
             binding.switchLockStatusBar.isEnabled = true
             binding.switchPersistentHome.isEnabled = true
+            binding.switchLockRecentItems.isEnabled = true
             binding.switchLockStatusBar.isChecked = prefs.isStatusBarLocked
             binding.switchPersistentHome.isChecked = prefs.isPersistentHomeLocked
+            binding.switchLockRecentItems.isChecked = prefs.isRecentItemsLocked
             binding.btnReleaseDeviceOwner.visibility = View.VISIBLE
         } else {
             binding.tvDeviceOwnerStatusValue.text = getString(R.string.do_status_inactive)
@@ -202,8 +230,10 @@ class AdminActivity : AppCompatActivity() {
             binding.tvDeviceOwnerHint.visibility = View.VISIBLE
             binding.switchLockStatusBar.isEnabled = false
             binding.switchPersistentHome.isEnabled = false
+            binding.switchLockRecentItems.isEnabled = false
             binding.switchLockStatusBar.isChecked = false
             binding.switchPersistentHome.isChecked = false
+            binding.switchLockRecentItems.isChecked = false
             binding.btnReleaseDeviceOwner.visibility = View.GONE
         }
 
@@ -504,6 +534,9 @@ class AdminActivity : AppCompatActivity() {
                 currentWhitelist.remove(pkg)
             }
             prefs.setWhitelistedPackages(currentWhitelist)
+            if (DeviceOwnerManager.isDeviceOwner(this) && prefs.isRecentItemsLocked) {
+                DeviceOwnerManager.syncLockTaskPackages(this, prefs)
+            }
             updateAllowedCountText()
         }
 
@@ -537,6 +570,7 @@ class AdminActivity : AppCompatActivity() {
             openSystemIntent(Intent(Settings.ACTION_SETTINGS))
         }
         binding.btnSwitchHome.setOnClickListener {
+            DeviceOwnerManager.stopLockTaskSafe(this)
             // Jika Kunci Pelancar Kekal aktif, lepaskan dulu supaya bapa boleh tukar ke Launcher3
             if (DeviceOwnerManager.isDeviceOwner(this) && prefs.isPersistentHomeLocked) {
                 DeviceOwnerManager.setPersistentHomeLocked(this, false)
@@ -671,6 +705,8 @@ class AdminActivity : AppCompatActivity() {
         binding.tvLockStatusBarDesc.setTextColor(secondaryText)
         binding.tvPersistentHomeLabel.setTextColor(primaryText)
         binding.tvPersistentHomeDesc.setTextColor(secondaryText)
+        binding.tvLockRecentItemsLabel.setTextColor(primaryText)
+        binding.tvLockRecentItemsDesc.setTextColor(secondaryText)
 
         // Seksyen 3: Pintasan Sistem
         binding.tvSectionShortcuts.setTextColor(accentText)

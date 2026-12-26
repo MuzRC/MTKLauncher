@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">MTKLauncher</string>
-    <string name="device_admin_desc">Kawalan Device Owner MTKLauncher untuk kunci bar notifikasi dan pelancar kekal.</string>
+    <string name="device_admin_desc">Kawalan Device Owner MTKLauncher untuk kunci bar notifikasi, pelancar kekal, dan Recent Items.</string>
     <string name="wifi_connected">Wi-Fi</string>
     <string name="wifi_disconnected">Tiada Wi-Fi</string>
     <string name="battery_percent_format">%1$d%%</string>
@@ -65,7 +65,7 @@
     <string name="updater_notif_fail_title">Muat turun v%1$s gagal</string>
     <string name="updater_notif_fail_text">Buka Panel Admin untuk cuba semula.</string>
 
-    <!-- Mod Device Owner (Fasa 4) -->
+    <!-- Mod Device Owner (Fasa 4 & Fasa 5) -->
     <string name="admin_section_device_owner">MOD DEVICE OWNER (KUNCI KETAT)</string>
     <string name="do_status_label">Status Device Owner</string>
     <string name="do_status_active">AKTIF</string>
@@ -75,6 +75,8 @@
     <string name="do_lock_statusbar_desc">Matikan terus tarik turun Quick Settings &amp; ikon Settings di semua skrin</string>
     <string name="do_persistent_home_title">Kunci Pelancar Kekal</string>
     <string name="do_persistent_home_desc">Ikat MTKLauncher kekal walaupun selepas restart atau kemas kini APK</string>
+    <string name="do_lock_recent_title">Kunci Recent Items (Kiosk)</string>
+    <string name="do_lock_recent_desc">Halang butang Recent/Overview di semua aplikasi dibenarkan. Pada Android 8.0, butang Home juga disorok (guna Back untuk pulang)</string>
     <string name="do_btn_release">Lepas Status Device Owner</string>
     <string name="do_err_not_active">Aktifkan Device Owner melalui ADB dahulu untuk menggunakan suis ini.</string>
     <string name="do_err_apply_policy">Gagal mengemas kini polisi Device Owner.</string>
@@ -83,8 +85,10 @@
     <string name="do_persistent_home_enabled_toast">MTKLauncher diikat sebagai pelancar kekal.</string>
     <string name="do_persistent_home_disabled_toast">Kunci pelancar kekal dimatikan.</string>
     <string name="do_persistent_home_auto_released">Kunci pelancar kekal dilepaskan sementara.</string>
+    <string name="do_recent_items_locked_toast">Kunci Recent Items diaktifkan. Mula mengunci sebaik kembali ke Skrin Budak.</string>
+    <string name="do_recent_items_unlocked_toast">Kunci Recent Items dimatikan.</string>
     <string name="do_release_dialog_title">Lepas Status Device Owner?</string>
-    <string name="do_release_dialog_msg">Semua kunci bar notifikasi dan pelancar kekal akan dimatikan. Selepas dilepaskan, aplikasi ini boleh dinyahpasang seperti biasa. Untuk aktifkan semula nanti perlu guna ADB lagi.</string>
+    <string name="do_release_dialog_msg">Semua kunci bar notifikasi, pelancar kekal, dan Recent Items akan dimatikan. Selepas dilepaskan, aplikasi ini boleh dinyahpasang seperti biasa. Untuk aktifkan semula nanti perlu guna ADB lagi.</string>
     <string name="do_release_confirm_btn">Ya, Lepaskan</string>
     <string name="do_release_success">Status Device Owner berjaya dilepaskan.</string>
     <string name="do_release_failed">Gagal melepaskan status Device Owner.</string>

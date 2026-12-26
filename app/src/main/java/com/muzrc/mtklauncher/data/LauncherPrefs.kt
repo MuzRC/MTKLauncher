@@ -30,6 +30,10 @@ class LauncherPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_PERSISTENT_HOME_LOCKED, false)
         set(value) = prefs.edit().putBoolean(KEY_PERSISTENT_HOME_LOCKED, value).apply()
 
+    var isRecentItemsLocked: Boolean
+        get() = prefs.getBoolean(KEY_RECENT_ITEMS_LOCKED, false)
+        set(value) = prefs.edit().putBoolean(KEY_RECENT_ITEMS_LOCKED, value).apply()
+
     val savedApkPath: String?
         get() = prefs.getString(KEY_SAVED_APK_PATH, null)
 
@@ -145,6 +149,7 @@ class LauncherPrefs(context: Context) {
         private const val KEY_IMMERSIVE_MODE = "is_immersive_mode"
         private const val KEY_STATUS_BAR_LOCKED = "device_owner_status_bar_locked"
         private const val KEY_PERSISTENT_HOME_LOCKED = "device_owner_persistent_home_locked"
+        private const val KEY_RECENT_ITEMS_LOCKED = "device_owner_recent_items_locked"
         private const val KEY_WHITELIST = "whitelisted_packages"
         private const val KEY_PIN_HASH = "admin_pin_hash"
         private const val KEY_PIN_SALT = "admin_pin_salt"
