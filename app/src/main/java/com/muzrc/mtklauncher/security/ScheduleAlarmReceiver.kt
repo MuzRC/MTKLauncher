@@ -15,8 +15,18 @@ class ScheduleAlarmReceiver : BroadcastReceiver() {
         val action = intent?.action ?: return
         val appCtx = context.applicationContext
         val prefs = LauncherPrefs(appCtx)
-
         val now = System.currentTimeMillis()
+
+        // Bersihkan status ujian jika penggera tamat ujian berbunyi atau tempoh ujian sudah berlalu
+        val savedTestEnd = prefs.testBreakEndMillis
+        if (savedTestEnd > 0L &&
+            (action == UsageScheduleManager.ACTION_TEST_EYE_BREAK_END || now >= savedTestEnd) &&
+            now + 5_000L >= savedTestEnd
+        ) {
+            prefs.clearTestBreak()
+            UsageScheduleManager.cancelTestBreakAlarms(appCtx)
+        }
+
         // Gunakan penimbal +5 saat bagi mengelakkan penggera awal beberapa milisaat menjadual semula titik sama
         val stateCheck = UsageScheduleManager.evaluateState(prefs, now + 5_000L)
         UsageScheduleManager.scheduleNextAlarms(appCtx, prefs, now + 5_000L)
@@ -28,7 +38,7 @@ class ScheduleAlarmReceiver : BroadcastReceiver() {
                 FloatingHomeOverlay.hide(appCtx)
 
                 if (AdminActivity.isAdminVisible) {
-                    notifyLauncherStateChanged(appCtx)
+                    UsageScheduleManager.broadcastStateChanged(appCtx)
                     return
                 }
 
@@ -54,23 +64,27 @@ class ScheduleAlarmReceiver : BroadcastReceiver() {
                         DeviceOwnerManager.lockScreenNow(appCtx)
                     }
                 }
-                notifyLauncherStateChanged(appCtx)
+                UsageScheduleManager.broadcastStateChanged(appCtx)
             }
 
-            UsageScheduleManager.ACTION_EYE_BREAK_START -> {
+            UsageScheduleManager.ACTION_EYE_BREAK_START,
+            UsageScheduleManager.ACTION_TEST_EYE_BREAK_START -> {
                 if (stateCheck.mode != ScheduleMode.EYE_BREAK) return
+                if (action == UsageScheduleManager.ACTION_TEST_EYE_BREAK_START && !stateCheck.isTestBreak) {
+                    return
+                }
 
                 FloatingHomeOverlay.hide(appCtx)
 
                 if (AdminActivity.isAdminVisible) {
-                    notifyLauncherStateChanged(appCtx)
+                    UsageScheduleManager.broadcastStateChanged(appCtx)
                     return
                 }
 
                 val pm = appCtx.getSystemService(Context.POWER_SERVICE) as? PowerManager
                 val isScreenOn = pm?.isInteractive ?: true
 
-                // Tarik skrin pulang ke Skrin Rehat Mata (biarkan skrin menyala supaya anak nampak mesej)
+                // Tarik skrin pulang ke Skrin Rehat Mata (biarkan skrin menyala supaya nampak mesej)
                 val homeIntent = Intent(appCtx, MainActivity::class.java).apply {
                     addFlags(
                         Intent.FLAG_ACTIVITY_NEW_TASK or
@@ -94,23 +108,14 @@ class ScheduleAlarmReceiver : BroadcastReceiver() {
                 if (isScreenOn && prefs.isEyeBreakSoundEnabled) {
                     BreakSoundPlayer.playOnceForBreak(appCtx, stateCheck.endMillis)
                 }
-                notifyLauncherStateChanged(appCtx)
+                UsageScheduleManager.broadcastStateChanged(appCtx)
             }
 
             UsageScheduleManager.ACTION_EYE_BREAK_END,
+            UsageScheduleManager.ACTION_TEST_EYE_BREAK_END,
             UsageScheduleManager.ACTION_SCHEDULE_UNLOCK -> {
-                notifyLauncherStateChanged(appCtx)
+                UsageScheduleManager.broadcastStateChanged(appCtx)
             }
-        }
-    }
-
-    private fun notifyLauncherStateChanged(context: Context) {
-        val updateIntent = Intent(UsageScheduleManager.ACTION_SCHEDULE_STATE_CHANGED).apply {
-            setPackage(context.packageName)
-        }
-        try {
-            context.sendBroadcast(updateIntent)
-        } catch (_: Exception) {
         }
     }
 }

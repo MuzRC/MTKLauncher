@@ -144,6 +144,35 @@ class LauncherPrefs(context: Context) {
         get() = prefs.getString(KEY_EYE_BREAK_MESSAGE, "").orEmpty()
         set(value) = prefs.edit().putString(KEY_EYE_BREAK_MESSAGE, value.trim()).apply()
 
+    val testBreakStartMillis: Long
+        get() = prefs.getLong(KEY_TEST_BREAK_START_MILLIS, 0L)
+
+    val testBreakEndMillis: Long
+        get() = prefs.getLong(KEY_TEST_BREAK_END_MILLIS, 0L)
+
+    fun setTestBreakWindow(startMillis: Long, endMillis: Long) {
+        prefs.edit()
+            .putLong(KEY_TEST_BREAK_START_MILLIS, startMillis)
+            .putLong(KEY_TEST_BREAK_END_MILLIS, endMillis)
+            .apply()
+    }
+
+    fun clearTestBreak() {
+        prefs.edit()
+            .remove(KEY_TEST_BREAK_START_MILLIS)
+            .remove(KEY_TEST_BREAK_END_MILLIS)
+            .apply()
+    }
+
+    fun hasActiveOrPendingTestBreak(nowMillis: Long = System.currentTimeMillis()): Boolean {
+        val start = testBreakStartMillis
+        val end = testBreakEndMillis
+        if (start <= 0L || end <= start) return false
+        if (nowMillis >= end) return false
+        if (start - nowMillis > MAX_TEST_BREAK_FUTURE_GUARD_MS) return false
+        return true
+    }
+
     fun syncDirectBootMirror() {
         dpPrefs?.edit()
             ?.putBoolean(KEY_STATUS_BAR_LOCKED, isStatusBarLocked)
@@ -295,6 +324,9 @@ class LauncherPrefs(context: Context) {
         private const val KEY_EYE_BREAK_SOUND_ENABLED = "eye_break_sound_enabled"
         private const val KEY_EYE_BREAK_MESSAGE = "eye_break_message"
 
+        private const val KEY_TEST_BREAK_START_MILLIS = "eye_break_test_start_millis"
+        private const val KEY_TEST_BREAK_END_MILLIS = "eye_break_test_end_millis"
+
         private const val KEY_WHITELIST = "whitelisted_packages"
         private const val KEY_PIN_HASH = "admin_pin_hash"
         private const val KEY_PIN_SALT = "admin_pin_salt"
@@ -326,6 +358,8 @@ class LauncherPrefs(context: Context) {
         const val MAX_BREAK_WORK_MINUTES = 240
         const val MIN_BREAK_REST_MINUTES = 1
         const val MAX_BREAK_REST_MINUTES = 60
+
+        private const val MAX_TEST_BREAK_FUTURE_GUARD_MS = 120_000L
 
         const val MAX_FAILED_ATTEMPTS = 5
         const val LOCKOUT_DURATION_MS = 30_000L
