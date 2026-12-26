@@ -1,6 +1,6 @@
 {
-  "latestVersion": "1.0.21",
-  "versionCode": 21,
-  "releaseNotes": "- Membuang paparan teks petunjuk rahsia di atas Fasa 8 bagi memastikan paparan lebih kemas dan bersih.\n- Mengembalikan semula teks panduan pada Skrin Waktu Rehat untuk memudahkan pengguna mengetahuinya.",
-  "downloadUrl": "https://github.com/MuzRC/MTKLauncher/releases/download/v1.0.21/MTKLauncher-v1.0.21-signed.apk"
+  "latestVersion": "1.0.23",
+  "versionCode": 23,
+  "releaseNotes": "- Saiz Butang Terapung Balik Utama kini disesuaikan agar lebih selesa dan mesra pengguna tablet.",
+  "downloadUrl": "https://github.com/MuzRC/MTKLauncher/releases/download/v1.0.23/MTKLauncher-v1.0.23-signed.apk"
 }
