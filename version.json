@@ -1,6 +1,6 @@
 {
-  "latestVersion": "1.0.5",
-  "versionCode": 5,
-  "releaseNotes": "- Penambahan ciri keselamatan PIN Admin untuk mengawal tetapan penting.\n- Pintasan baharu: Ketuk pada bahagian jam sebanyak 5 kali untuk membuka pintu rahsia.\n- Pengenalan Panel Kawalan Admin yang lebih tersusun untuk memudahkan pengurusan tetapan.",
-  "downloadUrl": "https://github.com/MuzRC/MTKLauncher/releases/download/v1.0.5/MTKLauncher-v1.0.5-signed.apk"
+  "latestVersion": "1.0.7",
+  "versionCode": 7,
+  "releaseNotes": "- Kemas kini aplikasi kini dimuat turun secara automatik di latar belakang walaupun skrin telefon anda terpadam.\n- Menambah baik sistem pemasangan kemas kini supaya aplikasi tidak lagi menjadi perlahan atau 'beku' (freeze) semasa proses kemas kini berjalan.",
+  "downloadUrl": "https://github.com/MuzRC/MTKLauncher/releases/download/v1.0.7/MTKLauncher-v1.0.7-signed.apk"
 }
