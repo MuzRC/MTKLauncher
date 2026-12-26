@@ -821,7 +821,7 @@
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- Baris 5: Jadual Waktu Guna Tablet & Rehat Mata Berkala (Fasa 7 & Fasa 8) -->
+            <!-- Baris 5: Jadual Waktu Guna Tablet & Rehat Mata Berkala (Fasa 7, Fasa 8 & Patch 3B) -->
             <LinearLayout
                 android:id="@+id/cardUsageScheduleRow"
                 android:layout_width="match_parent"
@@ -994,7 +994,7 @@
                             android:layout_height="wrap_content" />
                     </LinearLayout>
 
-                    <!-- Tetapan Tempoh, Bunyi & Mesej Rehat Mata -->
+                    <!-- Tetapan Tempoh, Bunyi, Mesej & Ujian Skrin Rehat Mata -->
                     <LinearLayout
                         android:id="@+id/eyeBreakControlsBox"
                         android:layout_width="match_parent"
@@ -1117,6 +1117,19 @@
                             android:textColor="@color/dark_text_primary"
                             android:textColorHint="@color/dark_text_secondary"
                             android:textSize="13sp" />
+
+                        <!-- Butang Uji Skrin Rehat (Lengahan 15 saat + tempoh rehat semasa, boleh langkau awal) -->
+                        <Button
+                            android:id="@+id/btnTestEyeBreakScreen"
+                            android:layout_width="match_parent"
+                            android:layout_height="42dp"
+                            android:layout_marginTop="12dp"
+                            android:background="@drawable/bg_button_secondary_dark"
+                            android:text="Uji Skrin Rehat (Mula 15s • 5 min)"
+                            android:textAllCaps="false"
+                            android:textColor="@color/dark_text_primary"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
                     </LinearLayout>
                 </LinearLayout>
             </LinearLayout>

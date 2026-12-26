@@ -798,6 +798,30 @@ class AdminActivity : AppCompatActivity() {
             }
         })
 
+        binding.btnTestEyeBreakScreen.setOnClickListener {
+            if (UsageScheduleManager.isTestBreakActiveOrPending(prefs)) {
+                UsageScheduleManager.stopTestEyeBreak(this, prefs)
+                Toast.makeText(
+                    this,
+                    getString(R.string.eye_break_test_stopped_toast),
+                    Toast.LENGTH_SHORT
+                ).show()
+                refreshFloatingAndScheduleUi()
+            } else {
+                val info = UsageScheduleManager.startTestEyeBreak(this, prefs)
+                Toast.makeText(
+                    this,
+                    getString(
+                        R.string.eye_break_test_started_toast,
+                        info.delaySeconds,
+                        info.restMinutes
+                    ),
+                    Toast.LENGTH_LONG
+                ).show()
+                finish()
+            }
+        }
+
         binding.btnOrientAuto.setOnClickListener { selectOrientation(LauncherPrefs.ORIENTATION_AUTO) }
         binding.btnOrientLandscape.setOnClickListener { selectOrientation(LauncherPrefs.ORIENTATION_LANDSCAPE) }
         binding.btnOrientPortrait.setOnClickListener { selectOrientation(LauncherPrefs.ORIENTATION_PORTRAIT) }
@@ -960,7 +984,36 @@ class AdminActivity : AppCompatActivity() {
             binding.etEyeBreakMessage.setText(savedMsg)
         }
 
+        updateTestEyeBreakButtonStyle()
+
         isUpdatingControlSwitches = false
+    }
+
+    private fun updateTestEyeBreakButtonStyle() {
+        val isDark = prefs.isDarkTheme
+        val isTesting = UsageScheduleManager.isTestBreakActiveOrPending(prefs)
+        if (isTesting) {
+            binding.btnTestEyeBreakScreen.text = getString(R.string.admin_eye_break_btn_stop_test)
+            binding.btnTestEyeBreakScreen.setBackgroundResource(R.drawable.bg_button_danger)
+            binding.btnTestEyeBreakScreen.setTextColor(
+                ContextCompat.getColor(this, R.color.button_accent_text)
+            )
+        } else {
+            binding.btnTestEyeBreakScreen.text = getString(
+                R.string.admin_eye_break_btn_test_screen_fmt,
+                UsageScheduleManager.TEST_BREAK_DELAY_SECONDS,
+                prefs.breakRestMinutes
+            )
+            binding.btnTestEyeBreakScreen.setBackgroundResource(
+                if (isDark) R.drawable.bg_button_secondary_dark else R.drawable.bg_button_secondary_light
+            )
+            binding.btnTestEyeBreakScreen.setTextColor(
+                ContextCompat.getColor(
+                    this,
+                    if (isDark) R.color.dark_text_primary else R.color.light_text_primary
+                )
+            )
+        }
     }
 
     private fun selectOrientation(mode: Int) {
@@ -1134,6 +1187,7 @@ class AdminActivity : AppCompatActivity() {
         updateOrientationButtonsStyle()
         updateGridColumnButtonsStyle()
         updateFloatingSizeButtonsStyle()
+        updateTestEyeBreakButtonStyle()
         appListAdapter.updateTheme(isDark)
     }
 

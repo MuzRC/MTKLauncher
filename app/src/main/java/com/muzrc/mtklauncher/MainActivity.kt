@@ -64,6 +64,7 @@ class MainActivity : AppCompatActivity() {
     private var isBatteryCharging = false
     private var isNetworkCallbackRegistered = false
     private var currentScheduleMode: ScheduleMode? = null
+    private var currentIsTestBreak = false
     private var hasLoadedApps = false
     private var batteryPulseAnimator: ObjectAnimator? = null
 
@@ -156,6 +157,7 @@ class MainActivity : AppCompatActivity() {
         setupBackTrap()
         setupGrid()
         setupSecretAdminTrigger()
+        setupTestBreakSkipButton()
         applyOrientationLock()
         applyTheme()
         applyImmersiveMode()
@@ -243,6 +245,18 @@ class MainActivity : AppCompatActivity() {
         applyGridColumnCount(newConfig)
     }
 
+    private fun setupTestBreakSkipButton() {
+        binding.btnSkipTestBreak.setOnClickListener {
+            UsageScheduleManager.stopTestEyeBreak(this, prefs)
+            Toast.makeText(
+                this,
+                getString(R.string.eye_break_test_stopped_toast),
+                Toast.LENGTH_SHORT
+            ).show()
+            refreshRestModeState(force = true, allowLiveTransitionSound = false)
+        }
+    }
+
     private fun handleScheduleIntent(sourceIntent: Intent?) {
         if (sourceIntent == null) return
 
@@ -288,17 +302,25 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshRestModeState(force: Boolean, allowLiveTransitionSound: Boolean) {
-        val state = UsageScheduleManager.evaluateState(prefs)
+        val now = System.currentTimeMillis()
+        val savedTestEnd = prefs.testBreakEndMillis
+        if (savedTestEnd > 0L && now >= savedTestEnd) {
+            prefs.clearTestBreak()
+            UsageScheduleManager.cancelTestBreakAlarms(this)
+        }
+
+        val state = UsageScheduleManager.evaluateState(prefs, now)
         val previousMode = currentScheduleMode
-        val modeChanged = previousMode != state.mode
+        val stateChanged = previousMode != state.mode || currentIsTestBreak != state.isTestBreak
 
         if (state.mode == ScheduleMode.EYE_BREAK) {
-            // Kemas kini kiraan undur setiap saat ketika dalam Rehat Mata Berkala
+            // Kemas kini kiraan undur setiap saat ketika dalam Rehat Mata Berkala / Mod Ujian
             binding.tvRestModeCountdown.text = UsageScheduleManager.formatCountdown(state.remainingMillis)
         }
 
-        if (!force && !modeChanged) return
+        if (!force && !stateChanged) return
         currentScheduleMode = state.mode
+        currentIsTestBreak = state.isTestBreak
 
         when (state.mode) {
             ScheduleMode.MAIN_LOCK -> {
@@ -308,6 +330,7 @@ class MainActivity : AppCompatActivity() {
                 binding.tvRestModeTitle.text = getString(R.string.rest_mode_title)
                 binding.tvRestModeCountdown.visibility = View.GONE
                 binding.tvRestModeMessage.text = getString(R.string.rest_mode_message_fmt, startFormatted)
+                binding.btnSkipTestBreak.visibility = View.GONE
                 binding.layoutRestMode.visibility = View.VISIBLE
                 binding.rvApps.visibility = View.GONE
                 binding.tvEmptyState.visibility = View.GONE
@@ -328,6 +351,7 @@ class MainActivity : AppCompatActivity() {
                     customMsg,
                     resumeClock
                 )
+                binding.btnSkipTestBreak.visibility = if (state.isTestBreak) View.VISIBLE else View.GONE
                 binding.layoutRestMode.visibility = View.VISIBLE
                 binding.rvApps.visibility = View.GONE
                 binding.tvEmptyState.visibility = View.GONE
@@ -344,6 +368,7 @@ class MainActivity : AppCompatActivity() {
             ScheduleMode.ALLOWED -> {
                 binding.layoutRestMode.visibility = View.GONE
                 binding.tvRestModeCountdown.visibility = View.GONE
+                binding.btnSkipTestBreak.visibility = View.GONE
                 if (hasLoadedApps) {
                     updateAppListVisibility(adapter.itemCount > 0)
                 }
@@ -537,6 +562,8 @@ class MainActivity : AppCompatActivity() {
             binding.tvRestModeTitle.setTextColor(primary)
             binding.tvRestModeCountdown.setTextColor(accent)
             binding.tvRestModeMessage.setTextColor(secondary)
+            binding.btnSkipTestBreak.setBackgroundResource(R.drawable.bg_button_secondary_dark)
+            binding.btnSkipTestBreak.setTextColor(primary)
         } else {
             val bg = ContextCompat.getColor(this, R.color.light_bg)
             val primary = ContextCompat.getColor(this, R.color.light_text_primary)
@@ -562,6 +589,8 @@ class MainActivity : AppCompatActivity() {
             binding.tvRestModeTitle.setTextColor(primary)
             binding.tvRestModeCountdown.setTextColor(accent)
             binding.tvRestModeMessage.setTextColor(secondary)
+            binding.btnSkipTestBreak.setBackgroundResource(R.drawable.bg_button_secondary_light)
+            binding.btnSkipTestBreak.setTextColor(primary)
         }
 
         adapter.updateTheme(isDark)

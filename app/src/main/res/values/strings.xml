@@ -19,6 +19,7 @@
     <string name="eye_break_screen_title">Rehat Mata &amp; Minum Air</string>
     <string name="eye_break_default_message">Minum air dulu, rehatkan mata sebentar.</string>
     <string name="eye_break_message_with_resume_fmt">%1$s\n\nBoleh digunakan semula pada jam %2$s.</string>
+    <string name="eye_break_btn_skip_test">Langkau Ujian</string>
 
     <!-- PIN Gate -->
     <string name="pin_setup_title">Cipta PIN Admin</string>
@@ -140,7 +141,7 @@
     <string name="schedule_disabled_toast">Jadual waktu guna tablet dimatikan.</string>
     <string name="schedule_err_same_time">Waktu mula dan waktu kunci tidak boleh sama.</string>
 
-    <!-- Rehat Mata Berkala (Fasa 8) -->
+    <!-- Rehat Mata Berkala & Mod Ujian (Fasa 8 & Patch 3B) -->
     <string name="admin_eye_break_title">Rehat Mata Berkala</string>
     <string name="admin_eye_break_desc">Henti seketika dalam tempoh guna untuk minum air &amp; rehatkan mata</string>
     <string name="admin_eye_break_active_desc">Aktif: setiap %1$d minit guna, rehat %2$d minit (dengan kiraan undur)</string>
@@ -150,6 +151,10 @@
     <string name="admin_eye_break_sound_desc">Mainkan bunyi bip ringkas sebaik waktu rehat bermula</string>
     <string name="admin_eye_break_btn_test_sound">Uji</string>
     <string name="admin_eye_break_msg_label">Mesej amaran pada Skrin Rehat Mata:</string>
+    <string name="admin_eye_break_btn_test_screen_fmt">Uji Skrin Rehat (Mula %1$ds • %2$d min)</string>
+    <string name="admin_eye_break_btn_stop_test">Henti Ujian Rehat</string>
+    <string name="eye_break_test_started_toast">Ujian bermula dalam %1$d saat (rehat %2$d min). Boleh buka app budak sekarang.</string>
+    <string name="eye_break_test_stopped_toast">Ujian Skrin Rehat ditamatkan.</string>
     <string name="eye_break_enabled_toast">Rehat Mata Berkala aktif (setiap %1$d minit, rehat %2$d minit).</string>
     <string name="eye_break_disabled_toast">Rehat Mata Berkala dimatikan.</string>
     <string name="eye_break_dialog_work_title">Tempoh Guna (Minit)</string>

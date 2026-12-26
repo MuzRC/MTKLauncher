@@ -220,6 +220,23 @@
                 android:lineSpacingExtra="4dp"
                 android:textColor="@color/dark_text_secondary"
                 android:textSize="16sp" />
+
+            <!-- Butang Langkau Ujian (Hanya Muncul Semasa Mod Ujian Skrin Rehat) -->
+            <Button
+                android:id="@+id/btnSkipTestBreak"
+                android:layout_width="wrap_content"
+                android:layout_height="46dp"
+                android:layout_marginTop="20dp"
+                android:background="@drawable/bg_button_secondary_dark"
+                android:minWidth="180dp"
+                android:paddingStart="24dp"
+                android:paddingEnd="24dp"
+                android:text="@string/eye_break_btn_skip_test"
+                android:textAllCaps="false"
+                android:textColor="@color/dark_text_primary"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>
 
