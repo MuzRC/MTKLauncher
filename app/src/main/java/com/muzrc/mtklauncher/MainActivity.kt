@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -15,12 +16,14 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.recyclerview.widget.GridLayoutManager
 import com.muzrc.mtklauncher.data.AppRepository
 import com.muzrc.mtklauncher.data.LauncherPrefs
 import com.muzrc.mtklauncher.databinding.ActivityMainBinding
 import com.muzrc.mtklauncher.ui.AppGridAdapter
+import com.muzrc.mtklauncher.ui.PinGateDialog
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -35,6 +38,7 @@ class MainActivity : AppCompatActivity() {
 
     private var clockTapCount = 0
     private var firstClockTapElapsed = 0L
+    private var isPinDialogShowing = false
 
     private val timeAndBatteryReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -67,7 +71,9 @@ class MainActivity : AppCompatActivity() {
         setupBackTrap()
         setupGrid()
         setupSecretAdminTrigger()
+        applyOrientationLock()
         applyTheme()
+        applyImmersiveMode()
         updateClockAndDate()
         updateWifiStatus()
         refreshBatteryOnce()
@@ -89,13 +95,42 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        applyOrientationLock()
         applyTheme()
+        applyImmersiveMode()
         loadApps()
+        ensureAdminPinSetup()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            applyImmersiveMode()
+        }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         gridLayoutManager.spanCount = calculateSpanCount(newConfig)
+    }
+
+    private fun ensureAdminPinSetup() {
+        if (!prefs.hasPin() && !isPinDialogShowing) {
+            isPinDialogShowing = true
+            PinGateDialog(
+                context = this,
+                prefs = prefs,
+                mode = PinGateDialog.Mode.SETUP,
+                onSuccess = {
+                    isPinDialogShowing = false
+                    Toast.makeText(
+                        this,
+                        getString(R.string.pin_setup_success),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            ).show()
+        }
     }
 
     private fun setupBackTrap() {
@@ -137,12 +172,42 @@ class MainActivity : AppCompatActivity() {
             if (clockTapCount >= ADMIN_TAP_REQUIRED) {
                 clockTapCount = 0
                 firstClockTapElapsed = 0L
-                Toast.makeText(
-                    this,
-                    getString(R.string.admin_trigger_phase1_notice),
-                    Toast.LENGTH_SHORT
-                ).show()
+                openAdminGate()
             }
+        }
+    }
+
+    private fun openAdminGate() {
+        if (!prefs.hasPin()) {
+            ensureAdminPinSetup()
+            return
+        }
+        PinGateDialog(
+            context = this,
+            prefs = prefs,
+            mode = PinGateDialog.Mode.VERIFY,
+            onSuccess = {
+                startActivity(Intent(this, AdminActivity::class.java))
+            }
+        ).show()
+    }
+
+    private fun applyOrientationLock() {
+        requestedOrientation = when (prefs.orientationMode) {
+            LauncherPrefs.ORIENTATION_LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            LauncherPrefs.ORIENTATION_PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+    }
+
+    private fun applyImmersiveMode() {
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        if (prefs.isImmersiveMode) {
+            controller.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.statusBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.statusBars())
         }
     }
 

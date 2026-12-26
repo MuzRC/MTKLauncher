@@ -4,6 +4,7 @@
     <color name="dark_bg">#0F172A</color>
     <color name="dark_card">#1E293B</color>
     <color name="dark_card_stroke">#334155</color>
+    <color name="dark_key_bg">#0F172A</color>
     <color name="dark_accent">#38BDF8</color>
     <color name="dark_text_primary">#F8FAFC</color>
     <color name="dark_text_secondary">#94A3B8</color>
@@ -12,9 +13,14 @@
     <color name="light_bg">#F1F5F9</color>
     <color name="light_card">#FFFFFF</color>
     <color name="light_card_stroke">#CBD5E1</color>
+    <color name="light_key_bg">#E2E8F0</color>
     <color name="light_accent">#0284C7</color>
     <color name="light_text_primary">#0F172A</color>
     <color name="light_text_secondary">#475569</color>
+
+    <!-- Actions & Status -->
+    <color name="button_accent_text">#FFFFFF</color>
+    <color name="danger_red">#F43F5E</color>
 
     <!-- Battery Indicator -->
     <color name="battery_high">#22C55E</color>

@@ -11,9 +11,19 @@ class AppRepository(
 ) {
 
     fun loadAllowedApps(): List<AppItem> {
+        val whitelist = prefs.getWhitelistedPackages()
+        return queryLaunchableApps().filter { item ->
+            item.packageName in whitelist
+        }
+    }
+
+    fun loadAllLaunchableApps(): List<AppItem> {
+        return queryLaunchableApps()
+    }
+
+    private fun queryLaunchableApps(): List<AppItem> {
         val pm = context.packageManager
         val selfPkg = context.packageName
-        val whitelist = prefs.getWhitelistedPackages()
 
         val mainIntent = Intent(Intent.ACTION_MAIN, null).apply {
             addCategory(Intent.CATEGORY_LAUNCHER)
@@ -26,8 +36,6 @@ class AppRepository(
         for (info in resolved) {
             val pkg = info.activityInfo?.packageName ?: continue
             if (pkg == selfPkg || !seen.add(pkg)) continue
-            if (pkg in RESTRICTED_SYSTEM_PACKAGES && pkg !in whitelist) continue
-            if (pkg !in whitelist) continue
 
             val label = info.loadLabel(pm)?.toString()?.trim().orEmpty().ifEmpty { pkg }
             val icon = info.loadIcon(pm)
@@ -46,16 +54,5 @@ class AppRepository(
         } catch (_: Exception) {
             false
         }
-    }
-
-    companion object {
-        private val RESTRICTED_SYSTEM_PACKAGES = setOf(
-            "com.android.settings",
-            "com.android.vending",
-            "com.android.chrome",
-            "com.google.android.gm",
-            "com.android.calendar",
-            "com.android.launcher3"
-        )
     }
 }

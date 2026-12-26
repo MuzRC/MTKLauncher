@@ -29,5 +29,12 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".AdminActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:windowSoftInputMode="stateHidden|adjustResize" />
+
     </application>
 </manifest>

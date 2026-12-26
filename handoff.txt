@@ -30,15 +30,15 @@ Tema UI       : Dwi-Tema (Dark Midnight Lalai & Soft Day, Tukar di Panel Admin)
   * Didaftar sebagai HOME + DEFAULT Launcher dalam AndroidManifest.xml (singleTask, clearTaskOnLaunch, excludeFromRecents).
   * Perangkap butang Back di skrin utama supaya budak kekal di dalam pelancar.
   * Sifar servis latar belakang berat (jimat RAM 2 GB cip MT6750).
-- Skrin Utama Budak & Dwi-Tema (AKTIF FASA 1):
+- Skrin Utama Budak & Dwi-Tema (AKTIF FASA 1 & FASA 2):
   * Bar Atas Minimalis: Jam digital besar + tarikh Bahasa Melayu di kiri (kemas kini terus menerusi ACTION_TIME_TICK tanpa polling); status Wi-Fi & Bateri (%) berwarna dinamik (hijau >50%, kuning 20-50%, merah <20%) di kanan.
   * Grid Kad App Terkunci Mati: 4 kolum melintang (landscape) & 3 kolum menegak (portrait); tekan lama disekat supaya susunan ikon tidak boleh dialih/dibuang.
-  * Penapisan Senarai Putih (Whitelist): Lalai hanya papar app selamat budak (YouTube Kids, CaturMY, Asphalt Outlaw, Bank Soalan, Unscripted, OmniKit, ChatGPT) dan menyekat Settings, Play Store, Chrome, Gmail, Calendar.
-  * Dwi-Tema: Dark Midnight (#0F172A / #1E293B / #38BDF8) sebagai lalai dan Soft Day (#F1F5F9 / #FFFFFF / #0284C7) sedia ditukar melalui Panel Admin.
-- Pintu Rahsia Admin & Panel Kawalan (DIRANCANG FASA 2):
-  * Ketuk Jam 5 kali dalam 3 saat (pencetus sudah dipasang pada Fasa 1) untuk buka Dialog PIN Admin.
-  * PIN Admin disimpan secara hash SHA-256 + salt, dengan sekatan 30 saat jika salah 5 kali berturut-turut, serta setup PIN kali pertama.
-  * Panel Admin 1-baris lapang: suis pilih app whitelist + carian, suis Dwi-Tema (Gelap/Cerah), kunci orientasi (Auto/Landskap/Potret), mod imersif sembunyi bar status, pintasan Wi-Fi / Settings / Tukar Pelancar Asal (Launcher3), dan tukar PIN Admin.
+  * Dwi-Tema Aktif: Dark Midnight (#0F172A / #1E293B / #38BDF8) sebagai lalai dan Soft Day (#F1F5F9 / #FFFFFF / #0284C7) boleh ditukar serta-merta dari Panel Admin.
+- Pintu Rahsia Admin & Panel Kawalan (AKTIF FASA 2):
+  * Tetapan Kali Pertama: Aplikasi meminta penciptaan PIN Admin (4-6 digit + pengesahan) sebaik pertama kali dibuka jika PIN belum wujud.
+  * Pintu Rahsia: Ketuk Jam 5 kali dalam 3 saat untuk buka Dialog PIN Admin (PinGateDialog.kt).
+  * Keselamatan PIN (PinSecurity.kt): Disimpan secara hash SHA-256 (10,000 pusingan) + salt 16-byte rawak dengan perbandingan masa tetap (MessageDigest.isEqual); sekatan automatik 30 saat (SystemClock.elapsedRealtime) jika salah 5 kali berturut-turut beserta animasi gegar.
+  * Panel Kawalan Admin (AdminActivity.kt): Susunan 1-baris lapang merangkumi kedudukan atas Semak Kemaskini (persediaan Fasa 3), 3 pintasan pantas (Wi-Fi, Settings, Pelancar Asal/Home App), suis Dwi-Tema Gelap/Cerah, kunci orientasi (Auto / Landskap / Potret), suis Mod Imersif sembunyi bar status, butang Tukar PIN, dan senarai penuh app dengan kotak carian + suis On/Off whitelist.
 - Sistem In-App Updater (Peraturan 8 - DIRANCANG FASA 3):
   * Butang manual "Semak Kemaskini" + "Muat Turun" + "Pasang APK Tersimpan" di bahagian atas Panel Admin (merujuk version.json dari GitHub MuzRC/MTKLauncher).
   * ApkDownloadService (ForegroundService dataSync + PARTIAL_WAKE_LOCK) untuk muat turun berterusan walaupun skrin dimatikan (screen off).
@@ -47,7 +47,7 @@ Tema UI       : Dwi-Tema (Dark Midnight Lalai & Soft Day, Tukar di Panel Admin)
   * Diaktifkan selepas Fasa 3 lulus ujian penuh pada tablet (isMinifyEnabled + isShrinkResources) untuk mengecilkan APK dan melajukan cold start pada MT6750.
 
 ------------------------------------------------------------
-2. STRUKTUR DIREKTORI SEMASA (FASA 1 PATCH 1)
+2. STRUKTUR DIREKTORI SEMASA (FASA 2)
 ------------------------------------------------------------
 MTKLauncher/
 ├── .github/
@@ -64,18 +64,32 @@ MTKLauncher/
     └── src/main/
         ├── AndroidManifest.xml
         ├── java/com/muzrc/mtklauncher/
+        │   ├── AdminActivity.kt
         │   ├── MainActivity.kt
         │   ├── data/
         │   │   ├── AppRepository.kt
         │   │   └── LauncherPrefs.kt
         │   ├── model/
         │   │   └── AppItem.kt
+        │   ├── security/
+        │   │   └── PinSecurity.kt
         │   └── ui/
-        │       └── AppGridAdapter.kt
+        │       ├── AdminAppListAdapter.kt
+        │       ├── AppGridAdapter.kt
+        │       └── PinGateDialog.kt
         └── res/
             ├── drawable/
+            │   ├── bg_button_accent.xml
+            │   ├── bg_button_secondary_dark.xml
+            │   ├── bg_button_secondary_light.xml
             │   ├── bg_card_dark.xml
             │   ├── bg_card_light.xml
+            │   ├── bg_input_dark.xml
+            │   ├── bg_input_light.xml
+            │   ├── bg_pin_dot_empty.xml
+            │   ├── bg_pin_dot_filled.xml
+            │   ├── bg_pin_key_dark.xml
+            │   ├── bg_pin_key_light.xml
             │   ├── bg_status_pill_dark.xml
             │   ├── bg_status_pill_light.xml
             │   ├── ic_battery.xml
@@ -84,7 +98,10 @@ MTKLauncher/
             │   ├── ic_wifi_off.xml
             │   └── ic_wifi_on.xml
             ├── layout/
+            │   ├── activity_admin.xml
             │   ├── activity_main.xml
+            │   ├── dialog_pin_gate.xml
+            │   ├── item_admin_app.xml
             │   └── item_app_card.xml
             ├── mipmap-anydpi-v26/
             │   ├── ic_launcher.xml
@@ -98,25 +115,44 @@ MTKLauncher/
 3. REKOD KERJA (SUDAH / SEDANG / PERANCANGAN)
 ------------------------------------------------------------
 [SUDAH DILAKSANAKAN]
-- FASA 1: Rangka projek Android ringan (Kotlin + XML View), workflow GitHub Actions build-apk.yml rasmi MTKLauncher, dokumen handoff.txt, ikon pelancar vektor, AndroidManifest berdaftar sebagai HOME Launcher, Skrin Utama Budak Dwi-Tema (Dark Midnight & Soft Day) dengan Jam/Tarikh, status Wi-Fi & Bateri dinamik, grid kad terkunci mati (4 kolum landskap / 3 kolum potret), penapisan whitelist asas, dan pencetus ketuk Jam 5x.
-- FASA 1 PATCH 1: Pembaikan tanda escape petik pada arahan sed Langkah 4 dalam .github/workflows/build-apk.yml supaya suntikan versionName kekal dibungkus tanda petik dalam app/build.gradle.kts.
+- FASA 1 + PATCH 1 (BUILD HIJAU): Rangka projek Android ringan (Kotlin + XML View), workflow GitHub Actions build-apk.yml rasmi MTKLauncher, dokumen handoff.txt, ikon pelancar vektor, AndroidManifest berdaftar sebagai HOME Launcher, Skrin Utama Budak Dwi-Tema dengan Jam/Tarikh, status Wi-Fi & Bateri dinamik, dan grid kad terkunci mati.
+- FASA 2: Enjin keselamatan PIN (PinSecurity SHA-256 + salt), Dialog PIN Admin (setup kali pertama, pengesahan ketuk Jam 5x, tukar PIN, sekatan 30 saat jika salah 5x), dan Panel Kawalan Admin penuh (senarai whitelist app + carian, suis tema Gelap/Cerah, kunci orientasi Auto/Landskap/Potret, mod imersif sembunyi bar status, serta pintasan Wi-Fi / Settings / Pelancar Asal).
 
 [SEDANG DILAKSANAKAN]
-- Ujian binaan (compile) Fasa 1 Patch 1 di GitHub Actions dan semakan pemasangan awal pada tablet ZMX XT30J.
+- Ujian binaan (compile) Fasa 2 di GitHub Actions dan ujian lapangan Panel Admin + kunci PIN pada tablet ZMX XT30J.
 
 [DALAM PERANCANGAN]
-- FASA 2: Dialog Setup & Pengesahan PIN Admin (SHA-256 + kunci 30 saat jika salah 5x), Panel Kawalan Admin 1-baris (urus whitelist app + carian, suis tema Gelap/Cerah, kunci orientasi, mod imersif sembunyi bar status, pintasan Wi-Fi / Settings / Tukar Pelancar Asal, dan tukar PIN).
 - FASA 3: Sistem In-App Updater lengkap dalam Panel Admin (UpdateModels, UpdateManager, ApkDownloadService ForegroundService + PARTIAL_WAKE_LOCK, ApkInstaller auto-install anti-freeze, FileProvider).
 - PASCA-FASA 3: Pengaktifan R8 (isMinifyEnabled & isShrinkResources) untuk pengecilan APK dan kelajuan cold start pada MT6750.
 
 ------------------------------------------------------------
-4. REKOD PERUBAHAN STRUKTUR FAIL (FASA 1 PATCH 1)
+4. REKOD PERUBAHAN STRUKTUR FAIL (FASA 2)
 ------------------------------------------------------------
 [DITAMBAH]
-- Tiada
+- app/src/main/java/com/muzrc/mtklauncher/AdminActivity.kt
+- app/src/main/java/com/muzrc/mtklauncher/security/PinSecurity.kt
+- app/src/main/java/com/muzrc/mtklauncher/ui/AdminAppListAdapter.kt
+- app/src/main/java/com/muzrc/mtklauncher/ui/PinGateDialog.kt
+- app/src/main/res/drawable/bg_button_accent.xml
+- app/src/main/res/drawable/bg_button_secondary_dark.xml
+- app/src/main/res/drawable/bg_button_secondary_light.xml
+- app/src/main/res/drawable/bg_input_dark.xml
+- app/src/main/res/drawable/bg_input_light.xml
+- app/src/main/res/drawable/bg_pin_dot_empty.xml
+- app/src/main/res/drawable/bg_pin_dot_filled.xml
+- app/src/main/res/drawable/bg_pin_key_dark.xml
+- app/src/main/res/drawable/bg_pin_key_light.xml
+- app/src/main/res/layout/activity_admin.xml
+- app/src/main/res/layout/dialog_pin_gate.xml
+- app/src/main/res/layout/item_admin_app.xml
 
 [DIUBAH]
-- .github/workflows/build-apk.yml
+- app/src/main/AndroidManifest.xml
+- app/src/main/java/com/muzrc/mtklauncher/MainActivity.kt
+- app/src/main/java/com/muzrc/mtklauncher/data/AppRepository.kt
+- app/src/main/java/com/muzrc/mtklauncher/data/LauncherPrefs.kt
+- app/src/main/res/values/colors.xml
+- app/src/main/res/values/strings.xml
 - handoff.txt
 
 [DIPADAM]

@@ -2,6 +2,8 @@ package com.muzrc.mtklauncher.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.SystemClock
+import com.muzrc.mtklauncher.security.PinSecurity
 
 class LauncherPrefs(context: Context) {
 
@@ -11,6 +13,74 @@ class LauncherPrefs(context: Context) {
     var isDarkTheme: Boolean
         get() = prefs.getBoolean(KEY_DARK_THEME, true)
         set(value) = prefs.edit().putBoolean(KEY_DARK_THEME, value).apply()
+
+    var orientationMode: Int
+        get() = prefs.getInt(KEY_ORIENTATION_MODE, ORIENTATION_AUTO)
+        set(value) = prefs.edit().putInt(KEY_ORIENTATION_MODE, value).apply()
+
+    var isImmersiveMode: Boolean
+        get() = prefs.getBoolean(KEY_IMMERSIVE_MODE, false)
+        set(value) = prefs.edit().putBoolean(KEY_IMMERSIVE_MODE, value).apply()
+
+    fun hasPin(): Boolean {
+        return !prefs.getString(KEY_PIN_HASH, null).isNullOrBlank() &&
+            !prefs.getString(KEY_PIN_SALT, null).isNullOrBlank()
+    }
+
+    fun savePin(pin: String) {
+        val salt = PinSecurity.generateSalt()
+        val hash = PinSecurity.hashPin(pin, salt)
+        prefs.edit()
+            .putString(KEY_PIN_SALT, salt)
+            .putString(KEY_PIN_HASH, hash)
+            .putInt(KEY_FAILED_ATTEMPTS, 0)
+            .putLong(KEY_LOCKOUT_UNTIL_ELAPSED, 0L)
+            .apply()
+    }
+
+    fun verifyPin(inputPin: String): Boolean {
+        val hash = prefs.getString(KEY_PIN_HASH, null) ?: return false
+        val salt = prefs.getString(KEY_PIN_SALT, null) ?: return false
+        return PinSecurity.verifyPin(inputPin, hash, salt)
+    }
+
+    fun getRemainingLockoutMs(): Long {
+        val until = prefs.getLong(KEY_LOCKOUT_UNTIL_ELAPSED, 0L)
+        val now = SystemClock.elapsedRealtime()
+        if (until <= 0L) return 0L
+        // Jika peranti sudah reboot (elapsedRealtime kecil semula), reset kunci lama
+        if (until - now > LOCKOUT_DURATION_MS + 5_000L) {
+            resetFailedAttempts()
+            return 0L
+        }
+        val remaining = until - now
+        if (remaining <= 0L) {
+            resetFailedAttempts()
+            return 0L
+        }
+        return remaining
+    }
+
+    fun recordFailedAttempt(): Int {
+        val count = prefs.getInt(KEY_FAILED_ATTEMPTS, 0) + 1
+        val editor = prefs.edit().putInt(KEY_FAILED_ATTEMPTS, count)
+        if (count >= MAX_FAILED_ATTEMPTS) {
+            editor.putLong(
+                KEY_LOCKOUT_UNTIL_ELAPSED,
+                SystemClock.elapsedRealtime() + LOCKOUT_DURATION_MS
+            )
+            editor.putInt(KEY_FAILED_ATTEMPTS, 0)
+        }
+        editor.apply()
+        return count
+    }
+
+    fun resetFailedAttempts() {
+        prefs.edit()
+            .putInt(KEY_FAILED_ATTEMPTS, 0)
+            .putLong(KEY_LOCKOUT_UNTIL_ELAPSED, 0L)
+            .apply()
+    }
 
     fun getWhitelistedPackages(): Set<String> {
         val saved = prefs.getStringSet(KEY_WHITELIST, null)
@@ -28,7 +98,20 @@ class LauncherPrefs(context: Context) {
     companion object {
         private const val PREFS_NAME = "mtk_launcher_prefs"
         private const val KEY_DARK_THEME = "is_dark_theme"
+        private const val KEY_ORIENTATION_MODE = "orientation_mode"
+        private const val KEY_IMMERSIVE_MODE = "is_immersive_mode"
         private const val KEY_WHITELIST = "whitelisted_packages"
+        private const val KEY_PIN_HASH = "admin_pin_hash"
+        private const val KEY_PIN_SALT = "admin_pin_salt"
+        private const val KEY_FAILED_ATTEMPTS = "pin_failed_attempts"
+        private const val KEY_LOCKOUT_UNTIL_ELAPSED = "pin_lockout_until_elapsed"
+
+        const val ORIENTATION_AUTO = 0
+        const val ORIENTATION_LANDSCAPE = 1
+        const val ORIENTATION_PORTRAIT = 2
+
+        const val MAX_FAILED_ATTEMPTS = 5
+        const val LOCKOUT_DURATION_MS = 30_000L
 
         val DEFAULT_WHITELIST: Set<String> = setOf(
             "com.google.android.apps.youtube.kids",

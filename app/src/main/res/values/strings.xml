@@ -5,10 +5,57 @@
     <string name="wifi_disconnected">Tiada Wi-Fi</string>
     <string name="battery_percent_format">%1$d%%</string>
     <string name="err_open_app">Tidak dapat membuka aplikasi ini.</string>
-    <string name="empty_apps_hint">Tiada aplikasi yang dibenarkan ditemui.
-Ketuk jam 5 kali untuk Panel Admin (Fasa 2).</string>
-    <string name="admin_trigger_phase1_notice">Pintu Admin dikesan (5x). Panel PIN akan diaktifkan pada Fasa 2.</string>
+    <string name="err_open_settings">Tidak dapat membuka tetapan sistem.</string>
+    <string name="empty_apps_hint">Tiada aplikasi yang dibenarkan.\nKetuk jam 5 kali untuk buka Panel Admin.</string>
     <string name="cd_wifi_status">Status Wi-Fi</string>
     <string name="cd_battery_status">Status Bateri</string>
     <string name="cd_app_icon">Ikon Aplikasi</string>
+
+    <!-- PIN Gate -->
+    <string name="pin_setup_title">Cipta PIN Admin</string>
+    <string name="pin_setup_subtitle">Masukkan 4 hingga 6 digit PIN untuk kawalan ibu bapa</string>
+    <string name="pin_confirm_subtitle">Masukkan semula PIN yang sama untuk pengesahan</string>
+    <string name="pin_verify_title">PIN Admin</string>
+    <string name="pin_verify_subtitle">Masukkan PIN untuk buka Panel Kawalan</string>
+    <string name="pin_change_title">Tukar PIN Admin</string>
+    <string name="pin_key_delete">Padam</string>
+    <string name="pin_key_ok">OK</string>
+    <string name="btn_cancel">Batal</string>
+    <string name="pin_err_too_short">PIN mestilah sekurang-kurangnya 4 digit.</string>
+    <string name="pin_err_mismatch">PIN pengesahan tidak sepadan. Cuba semula.</string>
+    <string name="pin_err_wrong_attempts">PIN salah. Baki cubaan: %1$d</string>
+    <string name="pin_err_locked_seconds">Terlalu banyak cubaan salah. Tunggu %1$d saat.</string>
+    <string name="pin_setup_success">PIN Admin berjaya disimpan.</string>
+    <string name="pin_changed_success">PIN Admin berjaya ditukar.</string>
+
+    <!-- Panel Admin -->
+    <string name="admin_title">Panel Admin</string>
+    <string name="admin_subtitle">Kawalan ibu bapa &amp; tetapan tablet</string>
+    <string name="admin_btn_done">Selesai</string>
+    <string name="admin_section_updater">KEMAS KINI APLIKASI</string>
+    <string name="admin_version_format">MTKLauncher v%1$s (Build %2$d)</string>
+    <string name="admin_updater_ready_desc">Semakan automatik GitHub sedia diaktifkan pada Fasa 3.</string>
+    <string name="admin_btn_check_update">Semak Kemaskini</string>
+    <string name="admin_updater_phase3_notice">Enjin muat turun &amp; auto-pasang akan diaktifkan pada Fasa 3.</string>
+
+    <string name="admin_section_shortcuts">PINTASAN SISTEM</string>
+    <string name="admin_btn_wifi">Wi-Fi</string>
+    <string name="admin_btn_settings">Settings</string>
+    <string name="admin_btn_home_app">Pelancar Asal</string>
+
+    <string name="admin_section_controls">KAWALAN SKRIN &amp; KESELAMATAN</string>
+    <string name="admin_theme_title">Tema Gelap (Dark Midnight)</string>
+    <string name="admin_theme_desc">Matikan untuk bertukar ke tema cerah Soft Day</string>
+    <string name="admin_orientation_title">Kunci Orientasi Skrin</string>
+    <string name="admin_orient_auto">Auto</string>
+    <string name="admin_orient_landscape">Landskap</string>
+    <string name="admin_orient_portrait">Potret</string>
+    <string name="admin_immersive_title">Mod Imersif (Sembunyi Bar Status)</string>
+    <string name="admin_immersive_desc">Sorok bar atas sistem di Skrin Utama Budak</string>
+    <string name="admin_btn_change_pin">Tukar PIN</string>
+    <string name="admin_btn_exit_kid_mode">Skrin Budak</string>
+
+    <string name="admin_section_whitelist">SENARAI APP BUDAK</string>
+    <string name="admin_allowed_count">%1$d aplikasi aktif</string>
+    <string name="admin_search_hint">Cari nama aplikasi atau pakej...</string>
 </resources>
