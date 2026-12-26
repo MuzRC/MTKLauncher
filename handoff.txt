@@ -1,0 +1,147 @@
+============================================================
+MTKLAUNCHER - PANDUAN HANDOFF PROJEK (MuzRC/MTKLauncher)
+============================================================
+Pencipta      : Musa Bin Sarudin (MuzRC)
+Repositori    : https://github.com/MuzRC/MTKLauncher
+Platform      : Android (Kotlin + XML View Ringan, Tanpa Compose)
+Sasaran Khas  : Tablet ZMX XT30J (MT6750, 2 GB RAM, Android 8.0) & Peranti Android 8.0+
+JDK / Gradle  : Java 21 / Gradle 8.9 / AGP 8.7.2 / Kotlin 2.0.21
+SDK           : compileSdk 35 | targetSdk 35 | minSdk 26
+Bahasa UI     : Bahasa Melayu
+Tema UI       : Dwi-Tema (Dark Midnight Lalai & Soft Day, Tukar di Panel Admin)
+
+------------------------------------------------------------
+0. PERATURAN TERAS SESI (DILARANG DIPADAM)
+------------------------------------------------------------
+1. Jana kod penuh untuk fail yang perlu diperbaiki/dibina dan simpan ke dalam folder ZIP sekali dengan laluan fail yang tepat.
+2. Hanya beri pautan muat turun ZIP dalam chat dan jangan tunjuk kod dalam chat. Fail handoff teks juga perlu dikemaskini setiap kali fail ZIP dijana.
+3. Jangan jana kod tanpa arahan daripada pengguna.
+4. Beri arahan Termux git pull, rebase, dan git push supaya tiada ralat semasa push fail melalui Termux.
+5. Sentiasa semak fail yang diperlukan dan minta pengguna berikan fail jika tiada dengan memberikan arahan Termux untuk menyalin fail ke folder berasingan di dalam folder Download telefon (contohnya /sdcard/Download/semakan1/).
+6. Jika kerja jana fail terlalu panjang, sentiasa guna cara jana berfasa dan maklumkan kepada pengguna. Semasa kerja berfasa, jangan jana semula fail dari fasa sebelumnya kecuali jika ada fail yang perlu diubah.
+7. Sentiasa rekod senarai kerja yang sudah dilaksanakan, yang sedang dilaksanakan, dan yang dalam perancangan untuk dilaksanakan.
+8. Semak jika aplikasi mempunyai butang kemas kini manual (manual update) dalam aplikasi yang memuat turun kemas kini terus-menerus walaupun skrin dimatikan (screen off), memasang kemas kini secara automatik selepas muat turun selesai, dan mengelakkan aplikasi membeku (install freeze).
+9. Rekod struktur fail yang dijana, diubah, dipadam, atau ditambah.
+
+------------------------------------------------------------
+1. SPESIFIKASI TERAS & SENI BINA MTKLAUNCHER
+------------------------------------------------------------
+- Mod Pelancar Utama (AKTIF FASA 1):
+  * Didaftar sebagai HOME + DEFAULT Launcher dalam AndroidManifest.xml (singleTask, clearTaskOnLaunch, excludeFromRecents).
+  * Perangkap butang Back di skrin utama supaya budak kekal di dalam pelancar.
+  * Sifar servis latar belakang berat (jimat RAM 2 GB cip MT6750).
+- Skrin Utama Budak & Dwi-Tema (AKTIF FASA 1):
+  * Bar Atas Minimalis: Jam digital besar + tarikh Bahasa Melayu di kiri (kemas kini terus menerusi ACTION_TIME_TICK tanpa polling); status Wi-Fi & Bateri (%) berwarna dinamik (hijau >50%, kuning 20-50%, merah <20%) di kanan.
+  * Grid Kad App Terkunci Mati: 4 kolum melintang (landscape) & 3 kolum menegak (portrait); tekan lama disekat supaya susunan ikon tidak boleh dialih/dibuang.
+  * Penapisan Senarai Putih (Whitelist): Lalai hanya papar app selamat budak (YouTube Kids, CaturMY, Asphalt Outlaw, Bank Soalan, Unscripted, OmniKit, ChatGPT) dan menyekat Settings, Play Store, Chrome, Gmail, Calendar.
+  * Dwi-Tema: Dark Midnight (#0F172A / #1E293B / #38BDF8) sebagai lalai dan Soft Day (#F1F5F9 / #FFFFFF / #0284C7) sedia ditukar melalui Panel Admin.
+- Pintu Rahsia Admin & Panel Kawalan (DIRANCANG FASA 2):
+  * Ketuk Jam 5 kali dalam 3 saat (pencetus sudah dipasang pada Fasa 1) untuk buka Dialog PIN Admin.
+  * PIN Admin disimpan secara hash SHA-256 + salt, dengan sekatan 30 saat jika salah 5 kali berturut-turut, serta setup PIN kali pertama.
+  * Panel Admin 1-baris lapang: suis pilih app whitelist + carian, suis Dwi-Tema (Gelap/Cerah), kunci orientasi (Auto/Landskap/Potret), mod imersif sembunyi bar status, pintasan Wi-Fi / Settings / Tukar Pelancar Asal (Launcher3), dan tukar PIN Admin.
+- Sistem In-App Updater (Peraturan 8 - DIRANCANG FASA 3):
+  * Butang manual "Semak Kemaskini" + "Muat Turun" + "Pasang APK Tersimpan" di bahagian atas Panel Admin (merujuk version.json dari GitHub MuzRC/MTKLauncher).
+  * ApkDownloadService (ForegroundService dataSync + PARTIAL_WAKE_LOCK) untuk muat turun berterusan walaupun skrin dimatikan (screen off).
+  * ApkInstaller dengan auto-install satu kali (tryAutoInstallOnce) melalui FileProvider tanpa membeku (anti-freeze).
+
+------------------------------------------------------------
+2. STRUKTUR DIREKTORI SEMASA (FASA 1)
+------------------------------------------------------------
+MTKLauncher/
+├── .github/
+│   └── workflows/
+│       └── build-apk.yml
+├── .gitignore
+├── build.gradle.kts
+├── gradle.properties
+├── handoff.txt
+├── settings.gradle.kts
+└── app/
+    ├── build.gradle.kts
+    ├── proguard-rules.pro
+    └── src/main/
+        ├── AndroidManifest.xml
+        ├── java/com/muzrc/mtklauncher/
+        │   ├── MainActivity.kt
+        │   ├── data/
+        │   │   ├── AppRepository.kt
+        │   │   └── LauncherPrefs.kt
+        │   ├── model/
+        │   │   └── AppItem.kt
+        │   └── ui/
+        │       └── AppGridAdapter.kt
+        └── res/
+            ├── drawable/
+            │   ├── bg_card_dark.xml
+            │   ├── bg_card_light.xml
+            │   ├── bg_status_pill_dark.xml
+            │   ├── bg_status_pill_light.xml
+            │   ├── ic_battery.xml
+            │   ├── ic_launcher_background.xml
+            │   ├── ic_launcher_foreground.xml
+            │   ├── ic_wifi_off.xml
+            │   └── ic_wifi_on.xml
+            ├── layout/
+            │   ├── activity_main.xml
+            │   └── item_app_card.xml
+            ├── mipmap-anydpi-v26/
+            │   ├── ic_launcher.xml
+            │   └── ic_launcher_round.xml
+            └── values/
+                ├── colors.xml
+                ├── strings.xml
+                └── themes.xml
+
+------------------------------------------------------------
+3. REKOD KERJA (SUDAH / SEDANG / PERANCANGAN)
+------------------------------------------------------------
+[SUDAH DILAKSANAKAN]
+- FASA 1: Rangka projek Android ringan (Kotlin + XML View), workflow GitHub Actions build-apk.yml rasmi MTKLauncher, dokumen handoff.txt, ikon pelancar vektor, AndroidManifest berdaftar sebagai HOME Launcher, Skrin Utama Budak Dwi-Tema (Dark Midnight & Soft Day) dengan Jam/Tarikh, status Wi-Fi & Bateri dinamik, grid kad terkunci mati (4 kolum landskap / 3 kolum potret), penapisan whitelist asas, dan pencetus ketuk Jam 5x.
+
+[SEDANG DILAKSANAKAN]
+- Ujian binaan (compile) Fasa 1 di GitHub Actions dan semakan pemasangan awal pada tablet ZMX XT30J.
+
+[DALAM PERANCANGAN]
+- FASA 2: Dialog Setup & Pengesahan PIN Admin (SHA-256 + kunci 30 saat jika salah 5x), Panel Kawalan Admin 1-baris (urus whitelist app + carian, suis tema Gelap/Cerah, kunci orientasi, mod imersif sembunyi bar status, pintasan Wi-Fi / Settings / Tukar Pelancar Asal, dan tukar PIN).
+- FASA 3: Sistem In-App Updater lengkap dalam Panel Admin (UpdateModels, UpdateManager, ApkDownloadService ForegroundService + PARTIAL_WAKE_LOCK, ApkInstaller auto-install anti-freeze, FileProvider).
+
+------------------------------------------------------------
+4. REKOD PERUBAHAN STRUKTUR FAIL (FASA 1)
+------------------------------------------------------------
+[DITAMBAH]
+- .github/workflows/build-apk.yml
+- .gitignore
+- build.gradle.kts
+- gradle.properties
+- handoff.txt
+- settings.gradle.kts
+- app/build.gradle.kts
+- app/proguard-rules.pro
+- app/src/main/AndroidManifest.xml
+- app/src/main/java/com/muzrc/mtklauncher/MainActivity.kt
+- app/src/main/java/com/muzrc/mtklauncher/data/AppRepository.kt
+- app/src/main/java/com/muzrc/mtklauncher/data/LauncherPrefs.kt
+- app/src/main/java/com/muzrc/mtklauncher/model/AppItem.kt
+- app/src/main/java/com/muzrc/mtklauncher/ui/AppGridAdapter.kt
+- app/src/main/res/drawable/bg_card_dark.xml
+- app/src/main/res/drawable/bg_card_light.xml
+- app/src/main/res/drawable/bg_status_pill_dark.xml
+- app/src/main/res/drawable/bg_status_pill_light.xml
+- app/src/main/res/drawable/ic_battery.xml
+- app/src/main/res/drawable/ic_launcher_background.xml
+- app/src/main/res/drawable/ic_launcher_foreground.xml
+- app/src/main/res/drawable/ic_wifi_off.xml
+- app/src/main/res/drawable/ic_wifi_on.xml
+- app/src/main/res/layout/activity_main.xml
+- app/src/main/res/layout/item_app_card.xml
+- app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+- app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+- app/src/main/res/values/colors.xml
+- app/src/main/res/values/strings.xml
+- app/src/main/res/values/themes.xml
+
+[DIUBAH]
+- Tiada
+
+[DIPADAM]
+- Tiada

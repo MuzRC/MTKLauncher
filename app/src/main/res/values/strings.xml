@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MTKLauncher</string>
+    <string name="wifi_connected">Wi-Fi</string>
+    <string name="wifi_disconnected">Tiada Wi-Fi</string>
+    <string name="battery_percent_format">%1$d%%</string>
+    <string name="err_open_app">Tidak dapat membuka aplikasi ini.</string>
+    <string name="empty_apps_hint">Tiada aplikasi yang dibenarkan ditemui.
+Ketuk jam 5 kali untuk Panel Admin (Fasa 2).</string>
+    <string name="admin_trigger_phase1_notice">Pintu Admin dikesan (5x). Panel PIN akan diaktifkan pada Fasa 2.</string>
+    <string name="cd_wifi_status">Status Wi-Fi</string>
+    <string name="cd_battery_status">Status Bateri</string>
+    <string name="cd_app_icon">Ikon Aplikasi</string>
+</resources>
