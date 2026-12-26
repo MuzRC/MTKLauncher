@@ -1,6 +1,6 @@
 {
-  "latestVersion": "1.0.23",
-  "versionCode": 23,
-  "releaseNotes": "- Saiz Butang Terapung Balik Utama kini disesuaikan agar lebih selesa dan mesra pengguna tablet.",
-  "downloadUrl": "https://github.com/MuzRC/MTKLauncher/releases/download/v1.0.23/MTKLauncher-v1.0.23-signed.apk"
+  "latestVersion": "1.0.26",
+  "versionCode": 26,
+  "releaseNotes": "- Penambahan fungsi ujian skrin rehat selama 15 saat berserta butang langkau untuk kemudahan anda.",
+  "downloadUrl": "https://github.com/MuzRC/MTKLauncher/releases/download/v1.0.26/MTKLauncher-v1.0.26-signed.apk"
 }
