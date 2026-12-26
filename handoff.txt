@@ -43,9 +43,11 @@ Tema UI       : Dwi-Tema (Dark Midnight Lalai & Soft Day, Tukar di Panel Admin)
   * Butang manual "Semak Kemaskini" + "Muat Turun" + "Pasang APK Tersimpan" di bahagian atas Panel Admin (merujuk version.json dari GitHub MuzRC/MTKLauncher).
   * ApkDownloadService (ForegroundService dataSync + PARTIAL_WAKE_LOCK) untuk muat turun berterusan walaupun skrin dimatikan (screen off).
   * ApkInstaller dengan auto-install satu kali (tryAutoInstallOnce) melalui FileProvider tanpa membeku (anti-freeze).
+- Pengoptimuman R8 (DIRANCANG PASCA-FASA 3):
+  * Diaktifkan selepas Fasa 3 lulus ujian penuh pada tablet (isMinifyEnabled + isShrinkResources) untuk mengecilkan APK dan melajukan cold start pada MT6750.
 
 ------------------------------------------------------------
-2. STRUKTUR DIREKTORI SEMASA (FASA 1)
+2. STRUKTUR DIREKTORI SEMASA (FASA 1 PATCH 1)
 ------------------------------------------------------------
 MTKLauncher/
 ├── .github/
@@ -97,51 +99,25 @@ MTKLauncher/
 ------------------------------------------------------------
 [SUDAH DILAKSANAKAN]
 - FASA 1: Rangka projek Android ringan (Kotlin + XML View), workflow GitHub Actions build-apk.yml rasmi MTKLauncher, dokumen handoff.txt, ikon pelancar vektor, AndroidManifest berdaftar sebagai HOME Launcher, Skrin Utama Budak Dwi-Tema (Dark Midnight & Soft Day) dengan Jam/Tarikh, status Wi-Fi & Bateri dinamik, grid kad terkunci mati (4 kolum landskap / 3 kolum potret), penapisan whitelist asas, dan pencetus ketuk Jam 5x.
+- FASA 1 PATCH 1: Pembaikan tanda escape petik pada arahan sed Langkah 4 dalam .github/workflows/build-apk.yml supaya suntikan versionName kekal dibungkus tanda petik dalam app/build.gradle.kts.
 
 [SEDANG DILAKSANAKAN]
-- Ujian binaan (compile) Fasa 1 di GitHub Actions dan semakan pemasangan awal pada tablet ZMX XT30J.
+- Ujian binaan (compile) Fasa 1 Patch 1 di GitHub Actions dan semakan pemasangan awal pada tablet ZMX XT30J.
 
 [DALAM PERANCANGAN]
 - FASA 2: Dialog Setup & Pengesahan PIN Admin (SHA-256 + kunci 30 saat jika salah 5x), Panel Kawalan Admin 1-baris (urus whitelist app + carian, suis tema Gelap/Cerah, kunci orientasi, mod imersif sembunyi bar status, pintasan Wi-Fi / Settings / Tukar Pelancar Asal, dan tukar PIN).
 - FASA 3: Sistem In-App Updater lengkap dalam Panel Admin (UpdateModels, UpdateManager, ApkDownloadService ForegroundService + PARTIAL_WAKE_LOCK, ApkInstaller auto-install anti-freeze, FileProvider).
+- PASCA-FASA 3: Pengaktifan R8 (isMinifyEnabled & isShrinkResources) untuk pengecilan APK dan kelajuan cold start pada MT6750.
 
 ------------------------------------------------------------
-4. REKOD PERUBAHAN STRUKTUR FAIL (FASA 1)
+4. REKOD PERUBAHAN STRUKTUR FAIL (FASA 1 PATCH 1)
 ------------------------------------------------------------
 [DITAMBAH]
-- .github/workflows/build-apk.yml
-- .gitignore
-- build.gradle.kts
-- gradle.properties
-- handoff.txt
-- settings.gradle.kts
-- app/build.gradle.kts
-- app/proguard-rules.pro
-- app/src/main/AndroidManifest.xml
-- app/src/main/java/com/muzrc/mtklauncher/MainActivity.kt
-- app/src/main/java/com/muzrc/mtklauncher/data/AppRepository.kt
-- app/src/main/java/com/muzrc/mtklauncher/data/LauncherPrefs.kt
-- app/src/main/java/com/muzrc/mtklauncher/model/AppItem.kt
-- app/src/main/java/com/muzrc/mtklauncher/ui/AppGridAdapter.kt
-- app/src/main/res/drawable/bg_card_dark.xml
-- app/src/main/res/drawable/bg_card_light.xml
-- app/src/main/res/drawable/bg_status_pill_dark.xml
-- app/src/main/res/drawable/bg_status_pill_light.xml
-- app/src/main/res/drawable/ic_battery.xml
-- app/src/main/res/drawable/ic_launcher_background.xml
-- app/src/main/res/drawable/ic_launcher_foreground.xml
-- app/src/main/res/drawable/ic_wifi_off.xml
-- app/src/main/res/drawable/ic_wifi_on.xml
-- app/src/main/res/layout/activity_main.xml
-- app/src/main/res/layout/item_app_card.xml
-- app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
-- app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
-- app/src/main/res/values/colors.xml
-- app/src/main/res/values/strings.xml
-- app/src/main/res/values/themes.xml
+- Tiada
 
 [DIUBAH]
-- Tiada
+- .github/workflows/build-apk.yml
+- handoff.txt
 
 [DIPADAM]
 - Tiada
