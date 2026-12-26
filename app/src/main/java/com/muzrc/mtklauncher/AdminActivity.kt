@@ -14,6 +14,7 @@ import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -22,6 +23,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import com.muzrc.mtklauncher.data.AppRepository
 import com.muzrc.mtklauncher.data.LauncherPrefs
 import com.muzrc.mtklauncher.databinding.ActivityAdminBinding
+import com.muzrc.mtklauncher.security.DeviceOwnerManager
 import com.muzrc.mtklauncher.ui.AdminAppListAdapter
 import com.muzrc.mtklauncher.ui.PinGateDialog
 import com.muzrc.mtklauncher.updater.ApkDownloadService
@@ -47,6 +49,7 @@ class AdminActivity : AppCompatActivity() {
     private var availableUpdate: UpdateInfo? = null
     private var pendingDownloadAfterNotifPerm: UpdateInfo? = null
     private var waitingInstallPermissionApk: SavedApkInfo? = null
+    private var isUpdatingDeviceOwnerSwitches = false
 
     private val downloadStateListener: (DownloadState) -> Unit = { state ->
         renderDownloadState(state)
@@ -63,11 +66,13 @@ class AdminActivity : AppCompatActivity() {
 
         applyOrientationSetting()
         setupUpdaterSection()
+        setupDeviceOwnerSection()
         setupWhitelistSection()
         setupShortcutsSection()
         setupControlsSection()
         applyTheme()
         refreshSavedApkState()
+        refreshDeviceOwnerUi()
     }
 
     override fun onStart() {
@@ -78,6 +83,7 @@ class AdminActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         refreshSavedApkState()
+        refreshDeviceOwnerUi()
 
         val waiting = waitingInstallPermissionApk
         if (waiting != null && ApkInstaller.canRequestPackageInstalls(this)) {
@@ -119,6 +125,111 @@ class AdminActivity : AppCompatActivity() {
                 ApkDownloadService.startDownload(this, info)
             }
         }
+    }
+
+    private fun setupDeviceOwnerSection() {
+        binding.switchLockStatusBar.setOnCheckedChangeListener { _, isChecked ->
+            if (isUpdatingDeviceOwnerSwitches) return@setOnCheckedChangeListener
+            if (!DeviceOwnerManager.isDeviceOwner(this)) {
+                revertDeviceOwnerSwitches()
+                Toast.makeText(this, getString(R.string.do_err_not_active), Toast.LENGTH_SHORT).show()
+                return@setOnCheckedChangeListener
+            }
+
+            val ok = DeviceOwnerManager.setStatusBarLocked(this, isChecked)
+            if (ok) {
+                prefs.isStatusBarLocked = isChecked
+                val msg = if (isChecked) {
+                    R.string.do_statusbar_locked_toast
+                } else {
+                    R.string.do_statusbar_unlocked_toast
+                }
+                Toast.makeText(this, getString(msg), Toast.LENGTH_SHORT).show()
+            } else {
+                revertDeviceOwnerSwitches()
+                Toast.makeText(this, getString(R.string.do_err_apply_policy), Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        binding.switchPersistentHome.setOnCheckedChangeListener { _, isChecked ->
+            if (isUpdatingDeviceOwnerSwitches) return@setOnCheckedChangeListener
+            if (!DeviceOwnerManager.isDeviceOwner(this)) {
+                revertDeviceOwnerSwitches()
+                Toast.makeText(this, getString(R.string.do_err_not_active), Toast.LENGTH_SHORT).show()
+                return@setOnCheckedChangeListener
+            }
+
+            val ok = DeviceOwnerManager.setPersistentHomeLocked(this, isChecked)
+            if (ok) {
+                prefs.isPersistentHomeLocked = isChecked
+                val msg = if (isChecked) {
+                    R.string.do_persistent_home_enabled_toast
+                } else {
+                    R.string.do_persistent_home_disabled_toast
+                }
+                Toast.makeText(this, getString(msg), Toast.LENGTH_SHORT).show()
+            } else {
+                revertDeviceOwnerSwitches()
+                Toast.makeText(this, getString(R.string.do_err_apply_policy), Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        binding.btnReleaseDeviceOwner.setOnClickListener {
+            confirmReleaseDeviceOwner()
+        }
+    }
+
+    private fun refreshDeviceOwnerUi() {
+        val isOwner = DeviceOwnerManager.isDeviceOwner(this)
+        isUpdatingDeviceOwnerSwitches = true
+
+        if (isOwner) {
+            binding.tvDeviceOwnerStatusValue.text = getString(R.string.do_status_active)
+            binding.tvDeviceOwnerStatusValue.setTextColor(
+                ContextCompat.getColor(this, R.color.battery_high)
+            )
+            binding.tvDeviceOwnerHint.visibility = View.GONE
+            binding.switchLockStatusBar.isEnabled = true
+            binding.switchPersistentHome.isEnabled = true
+            binding.switchLockStatusBar.isChecked = prefs.isStatusBarLocked
+            binding.switchPersistentHome.isChecked = prefs.isPersistentHomeLocked
+            binding.btnReleaseDeviceOwner.visibility = View.VISIBLE
+        } else {
+            binding.tvDeviceOwnerStatusValue.text = getString(R.string.do_status_inactive)
+            binding.tvDeviceOwnerStatusValue.setTextColor(
+                ContextCompat.getColor(this, R.color.battery_mid)
+            )
+            binding.tvDeviceOwnerHint.visibility = View.VISIBLE
+            binding.switchLockStatusBar.isEnabled = false
+            binding.switchPersistentHome.isEnabled = false
+            binding.switchLockStatusBar.isChecked = false
+            binding.switchPersistentHome.isChecked = false
+            binding.btnReleaseDeviceOwner.visibility = View.GONE
+        }
+
+        isUpdatingDeviceOwnerSwitches = false
+    }
+
+    private fun revertDeviceOwnerSwitches() {
+        refreshDeviceOwnerUi()
+    }
+
+    private fun confirmReleaseDeviceOwner() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.do_release_dialog_title)
+            .setMessage(R.string.do_release_dialog_msg)
+            .setNegativeButton(R.string.btn_cancel, null)
+            .setPositiveButton(R.string.do_release_confirm_btn) { _, _ ->
+                val released = DeviceOwnerManager.releaseDeviceOwner(this, prefs)
+                refreshDeviceOwnerUi()
+                val msg = if (released) {
+                    R.string.do_release_success
+                } else {
+                    R.string.do_release_failed
+                }
+                Toast.makeText(this, getString(msg), Toast.LENGTH_LONG).show()
+            }
+            .show()
     }
 
     private fun setupUpdaterSection() {
@@ -426,6 +537,17 @@ class AdminActivity : AppCompatActivity() {
             openSystemIntent(Intent(Settings.ACTION_SETTINGS))
         }
         binding.btnSwitchHome.setOnClickListener {
+            // Jika Kunci Pelancar Kekal aktif, lepaskan dulu supaya bapa boleh tukar ke Launcher3
+            if (DeviceOwnerManager.isDeviceOwner(this) && prefs.isPersistentHomeLocked) {
+                DeviceOwnerManager.setPersistentHomeLocked(this, false)
+                prefs.isPersistentHomeLocked = false
+                refreshDeviceOwnerUi()
+                Toast.makeText(
+                    this,
+                    getString(R.string.do_persistent_home_auto_released),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
             val homeIntent = Intent(Settings.ACTION_HOME_SETTINGS)
             if (!openSystemIntent(homeIntent, showError = false)) {
                 openSystemIntent(Intent(Settings.ACTION_SETTINGS))
@@ -539,12 +661,16 @@ class AdminActivity : AppCompatActivity() {
         binding.btnInstallSavedApk.setBackgroundResource(secondaryBtnBg)
         binding.btnInstallSavedApk.setTextColor(primaryText)
 
-        // Seksyen 2: Whitelist
-        binding.tvSectionWhitelist.setTextColor(accentText)
-        binding.tvAllowedCount.setTextColor(secondaryText)
-        binding.etSearchApps.setBackgroundResource(inputBg)
-        binding.etSearchApps.setTextColor(primaryText)
-        binding.etSearchApps.setHintTextColor(secondaryText)
+        // Seksyen 2: Device Owner
+        binding.tvSectionDeviceOwner.setTextColor(accentText)
+        binding.cardDeviceOwner.setBackgroundResource(cardBg)
+        binding.tvDeviceOwnerStatusLabel.setTextColor(primaryText)
+        binding.tvDeviceOwnerHint.setBackgroundResource(inputBg)
+        binding.tvDeviceOwnerHint.setTextColor(secondaryText)
+        binding.tvLockStatusBarLabel.setTextColor(primaryText)
+        binding.tvLockStatusBarDesc.setTextColor(secondaryText)
+        binding.tvPersistentHomeLabel.setTextColor(primaryText)
+        binding.tvPersistentHomeDesc.setTextColor(secondaryText)
 
         // Seksyen 3: Pintasan Sistem
         binding.tvSectionShortcuts.setTextColor(accentText)
@@ -570,6 +696,13 @@ class AdminActivity : AppCompatActivity() {
 
         binding.btnChangePin.setBackgroundResource(secondaryBtnBg)
         binding.btnChangePin.setTextColor(primaryText)
+
+        // Seksyen 5: Whitelist
+        binding.tvSectionWhitelist.setTextColor(accentText)
+        binding.tvAllowedCount.setTextColor(secondaryText)
+        binding.etSearchApps.setBackgroundResource(inputBg)
+        binding.etSearchApps.setTextColor(primaryText)
+        binding.etSearchApps.setHintTextColor(secondaryText)
 
         updateOrientationButtonsStyle()
         appListAdapter.updateTheme(isDark)

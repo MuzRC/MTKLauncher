@@ -215,7 +215,160 @@
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- SEKSYEN 2: PINTASAN SISTEM -->
+            <!-- SEKSYEN 2: KAWALAN DEVICE OWNER (KUNCI KETAT KIOSK) -->
+            <TextView
+                android:id="@+id/tvSectionDeviceOwner"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:text="@string/admin_section_device_owner"
+                android:textColor="@color/dark_accent"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:id="@+id/cardDeviceOwner"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_card_dark"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <!-- Status Device Owner -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/tvDeviceOwnerStatusLabel"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/do_status_label"
+                        android:textColor="@color/dark_text_primary"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvDeviceOwnerStatusValue"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/do_status_inactive"
+                        android:textColor="@color/battery_mid"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tvDeviceOwnerHint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:background="@drawable/bg_input_dark"
+                    android:padding="10dp"
+                    android:text="@string/do_inactive_hint"
+                    android:textColor="@color/dark_text_secondary"
+                    android:textSize="11sp" />
+
+                <!-- Suis Kunci Bar Notifikasi -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical"
+                        android:paddingEnd="12dp">
+
+                        <TextView
+                            android:id="@+id/tvLockStatusBarLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/do_lock_statusbar_title"
+                            android:textColor="@color/dark_text_primary"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvLockStatusBarDesc"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="@string/do_lock_statusbar_desc"
+                            android:textColor="@color/dark_text_secondary"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <androidx.appcompat.widget.SwitchCompat
+                        android:id="@+id/switchLockStatusBar"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <!-- Suis Kunci Pelancar Kekal -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical"
+                        android:paddingEnd="12dp">
+
+                        <TextView
+                            android:id="@+id/tvPersistentHomeLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/do_persistent_home_title"
+                            android:textColor="@color/dark_text_primary"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvPersistentHomeDesc"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="@string/do_persistent_home_desc"
+                            android:textColor="@color/dark_text_secondary"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <androidx.appcompat.widget.SwitchCompat
+                        android:id="@+id/switchPersistentHome"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <!-- Butang Lepas Status Device Owner -->
+                <Button
+                    android:id="@+id/btnReleaseDeviceOwner"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:layout_marginTop="16dp"
+                    android:background="@drawable/bg_button_danger"
+                    android:text="@string/do_btn_release"
+                    android:textAllCaps="false"
+                    android:textColor="@color/button_accent_text"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <!-- SEKSYEN 3: PINTASAN SISTEM -->
             <TextView
                 android:id="@+id/tvSectionShortcuts"
                 android:layout_width="wrap_content"
@@ -271,7 +424,7 @@
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <!-- SEKSYEN 3: KAWALAN SKRIN & KESELAMATAN -->
+            <!-- SEKSYEN 4: KAWALAN SKRIN & KESELAMATAN -->
             <TextView
                 android:id="@+id/tvSectionControls"
                 android:layout_width="wrap_content"
@@ -463,7 +616,7 @@
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <!-- SEKSYEN 4: SENARAI APP BUDAK (WHITELIST) -->
+            <!-- SEKSYEN 5: SENARAI APP BUDAK (WHITELIST) -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

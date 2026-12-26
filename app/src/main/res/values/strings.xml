@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">MTKLauncher</string>
+    <string name="device_admin_desc">Kawalan Device Owner MTKLauncher untuk kunci bar notifikasi dan pelancar kekal.</string>
     <string name="wifi_connected">Wi-Fi</string>
     <string name="wifi_disconnected">Tiada Wi-Fi</string>
     <string name="battery_percent_format">%1$d%%</string>
@@ -63,6 +64,30 @@
     <string name="updater_notif_done_text">Ketik untuk pasang MTKLauncher versi baharu.</string>
     <string name="updater_notif_fail_title">Muat turun v%1$s gagal</string>
     <string name="updater_notif_fail_text">Buka Panel Admin untuk cuba semula.</string>
+
+    <!-- Mod Device Owner (Fasa 4) -->
+    <string name="admin_section_device_owner">MOD DEVICE OWNER (KUNCI KETAT)</string>
+    <string name="do_status_label">Status Device Owner</string>
+    <string name="do_status_active">AKTIF</string>
+    <string name="do_status_inactive">BELUM AKTIF</string>
+    <string name="do_inactive_hint">Untuk aktifkan: buang sementara akaun Google di Settings, kemudian jalankan via ADB:\nadb shell dpm set-device-owner com.muzrc.mtklauncher/.security.MtkDeviceAdminReceiver</string>
+    <string name="do_lock_statusbar_title">Kunci Bar Notifikasi</string>
+    <string name="do_lock_statusbar_desc">Matikan terus tarik turun Quick Settings &amp; ikon Settings di semua skrin</string>
+    <string name="do_persistent_home_title">Kunci Pelancar Kekal</string>
+    <string name="do_persistent_home_desc">Ikat MTKLauncher kekal walaupun selepas restart atau kemas kini APK</string>
+    <string name="do_btn_release">Lepas Status Device Owner</string>
+    <string name="do_err_not_active">Aktifkan Device Owner melalui ADB dahulu untuk menggunakan suis ini.</string>
+    <string name="do_err_apply_policy">Gagal mengemas kini polisi Device Owner.</string>
+    <string name="do_statusbar_locked_toast">Bar notifikasi dikunci sepenuhnya.</string>
+    <string name="do_statusbar_unlocked_toast">Bar notifikasi dibuka semula.</string>
+    <string name="do_persistent_home_enabled_toast">MTKLauncher diikat sebagai pelancar kekal.</string>
+    <string name="do_persistent_home_disabled_toast">Kunci pelancar kekal dimatikan.</string>
+    <string name="do_persistent_home_auto_released">Kunci pelancar kekal dilepaskan sementara.</string>
+    <string name="do_release_dialog_title">Lepas Status Device Owner?</string>
+    <string name="do_release_dialog_msg">Semua kunci bar notifikasi dan pelancar kekal akan dimatikan. Selepas dilepaskan, aplikasi ini boleh dinyahpasang seperti biasa. Untuk aktifkan semula nanti perlu guna ADB lagi.</string>
+    <string name="do_release_confirm_btn">Ya, Lepaskan</string>
+    <string name="do_release_success">Status Device Owner berjaya dilepaskan.</string>
+    <string name="do_release_failed">Gagal melepaskan status Device Owner.</string>
 
     <string name="admin_section_shortcuts">PINTASAN SISTEM</string>
     <string name="admin_btn_wifi">Wi-Fi</string>

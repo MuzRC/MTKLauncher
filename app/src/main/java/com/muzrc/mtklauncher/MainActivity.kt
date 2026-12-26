@@ -22,6 +22,7 @@ import androidx.recyclerview.widget.GridLayoutManager
 import com.muzrc.mtklauncher.data.AppRepository
 import com.muzrc.mtklauncher.data.LauncherPrefs
 import com.muzrc.mtklauncher.databinding.ActivityMainBinding
+import com.muzrc.mtklauncher.security.DeviceOwnerManager
 import com.muzrc.mtklauncher.ui.AppGridAdapter
 import com.muzrc.mtklauncher.ui.PinGateDialog
 import java.text.SimpleDateFormat
@@ -74,6 +75,7 @@ class MainActivity : AppCompatActivity() {
         applyOrientationLock()
         applyTheme()
         applyImmersiveMode()
+        DeviceOwnerManager.syncPoliciesIfDeviceOwner(this, prefs)
         updateClockAndDate()
         updateWifiStatus()
         refreshBatteryOnce()
@@ -98,6 +100,7 @@ class MainActivity : AppCompatActivity() {
         applyOrientationLock()
         applyTheme()
         applyImmersiveMode()
+        DeviceOwnerManager.syncPoliciesIfDeviceOwner(this, prefs)
         loadApps()
         ensureAdminPinSetup()
     }
