@@ -7,7 +7,7 @@
     <string name="battery_percent_format">%1$d%%</string>
     <string name="err_open_app">Tidak dapat membuka aplikasi ini.</string>
     <string name="err_open_settings">Tidak dapat membuka tetapan sistem.</string>
-    <string name="empty_apps_hint">Tiada aplikasi yang dibenarkan.\nKetuk jam 5 kali untuk buka Panel Admin.</string>
+    <string name="empty_apps_hint">Tiada aplikasi yang dibenarkan.</string>
     <string name="cd_wifi_status">Status Wi-Fi</string>
     <string name="cd_battery_status">Status Bateri</string>
     <string name="cd_app_icon">Ikon Aplikasi</string>
@@ -16,7 +16,6 @@
     <string name="floating_home_label">Utama</string>
     <string name="rest_mode_title">Waktu Rehat Tablet</string>
     <string name="rest_mode_message_fmt">Masa penggunaan tablet telah tamat.\nBoleh digunakan semula pada jam %1$s.</string>
-    <string name="rest_mode_admin_hint">Ibu bapa: ketuk jam 5 kali untuk buka Panel Admin.</string>
     <string name="eye_break_screen_title">Rehat Mata &amp; Minum Air</string>
     <string name="eye_break_default_message">Minum air dulu, rehatkan mata sebentar.</string>
     <string name="eye_break_message_with_resume_fmt">%1$s\n\nBoleh digunakan semula pada jam %2$s.</string>

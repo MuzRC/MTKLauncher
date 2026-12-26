@@ -537,7 +537,6 @@ class MainActivity : AppCompatActivity() {
             binding.tvRestModeTitle.setTextColor(primary)
             binding.tvRestModeCountdown.setTextColor(accent)
             binding.tvRestModeMessage.setTextColor(secondary)
-            binding.tvRestModeAdminHint.setTextColor(secondary)
         } else {
             val bg = ContextCompat.getColor(this, R.color.light_bg)
             val primary = ContextCompat.getColor(this, R.color.light_text_primary)
@@ -563,7 +562,6 @@ class MainActivity : AppCompatActivity() {
             binding.tvRestModeTitle.setTextColor(primary)
             binding.tvRestModeCountdown.setTextColor(accent)
             binding.tvRestModeMessage.setTextColor(secondary)
-            binding.tvRestModeAdminHint.setTextColor(secondary)
         }
 
         adapter.updateTheme(isDark)
@@ -626,7 +624,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun extractCleanSsid(raw: String?): String? {
         if (raw.isNullOrBlank()) return null
-        val cleaned = raw.trim().removePrefix(""").removeSuffix(""").trim()
+        val cleaned = raw.trim().removePrefix("\"").removeSuffix("\"").trim()
         if (cleaned.isEmpty()) return null
         if (cleaned.equals("<unknown ssid>", ignoreCase = true)) return null
         if (cleaned.equals("0x", ignoreCase = true)) return null
