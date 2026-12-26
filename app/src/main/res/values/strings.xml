@@ -117,9 +117,13 @@
     <string name="admin_grid_columns_desc">Auto (4 landskap / 3 potret) atau laras tetap 2 hingga 6 kolum</string>
     <string name="admin_grid_col_auto">Auto</string>
 
-    <!-- Kawalan Butang Terapung & Jadual Waktu (Fasa 7 & Fasa 8) -->
+    <!-- Kawalan Butang Terapung & Jadual Waktu (Fasa 7, Fasa 8 & Patch 2) -->
     <string name="admin_floating_home_title">Butang Terapung Balik Utama</string>
-    <string name="admin_floating_home_desc">Papar butang pulang kecil di penjuru atas dalam aplikasi budak (boleh diseret, sesuai bersama Kunci Recent Items)</string>
+    <string name="admin_floating_home_desc">Papar butang pulang di penjuru atas dalam aplikasi budak (boleh diseret &amp; laras saiz, sesuai bersama Kunci Recent Items)</string>
+    <string name="admin_floating_home_size_label">Saiz butang terapung:</string>
+    <string name="admin_floating_size_medium">Sederhana</string>
+    <string name="admin_floating_size_large">Besar</string>
+    <string name="admin_floating_size_xlarge">Sangat Besar</string>
     <string name="floating_home_enabled_toast">Butang Terapung Balik Utama diaktifkan.</string>
     <string name="floating_home_disabled_toast">Butang Terapung Balik Utama dimatikan.</string>
     <string name="floating_home_need_perm">Sila benarkan izin Papar di atas aplikasi lain untuk MTKLauncher, kemudian kembali.</string>

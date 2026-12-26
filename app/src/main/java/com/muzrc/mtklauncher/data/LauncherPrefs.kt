@@ -40,6 +40,16 @@ class LauncherPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_FLOATING_HOME_ENABLED, false)
         set(value) = prefs.edit().putBoolean(KEY_FLOATING_HOME_ENABLED, value).apply()
 
+    var floatingHomeSizeMode: Int
+        get() {
+            val saved = prefs.getInt(KEY_FLOATING_HOME_SIZE_MODE, FLOATING_SIZE_LARGE)
+            return if (saved in FLOATING_SIZE_MEDIUM..FLOATING_SIZE_XLARGE) saved else FLOATING_SIZE_LARGE
+        }
+        set(value) {
+            val normalized = if (value in FLOATING_SIZE_MEDIUM..FLOATING_SIZE_XLARGE) value else FLOATING_SIZE_LARGE
+            prefs.edit().putInt(KEY_FLOATING_HOME_SIZE_MODE, normalized).apply()
+        }
+
     var floatingHomeSideRight: Boolean
         get() = prefs.getBoolean(KEY_FLOATING_HOME_SIDE_RIGHT, true)
         set(value) = prefs.edit().putBoolean(KEY_FLOATING_HOME_SIDE_RIGHT, value).apply()
@@ -266,6 +276,7 @@ class LauncherPrefs(context: Context) {
         private const val KEY_GRID_COLUMN_MODE = "grid_column_mode"
         private const val KEY_IMMERSIVE_MODE = "is_immersive_mode"
         private const val KEY_FLOATING_HOME_ENABLED = "floating_home_enabled"
+        private const val KEY_FLOATING_HOME_SIZE_MODE = "floating_home_size_mode"
         private const val KEY_FLOATING_HOME_SIDE_RIGHT = "floating_home_side_right"
         private const val KEY_FLOATING_HOME_Y_RATIO = "floating_home_y_ratio"
 
@@ -301,6 +312,10 @@ class LauncherPrefs(context: Context) {
         const val GRID_COLUMNS_AUTO = 0
         const val MIN_GRID_COLUMNS = 2
         const val MAX_GRID_COLUMNS = 6
+
+        const val FLOATING_SIZE_MEDIUM = 0
+        const val FLOATING_SIZE_LARGE = 1
+        const val FLOATING_SIZE_XLARGE = 2
 
         const val DEFAULT_SCHEDULE_START_MINUTES = 12 * 60  // 12:00
         const val DEFAULT_SCHEDULE_LOCK_MINUTES = 17 * 60   // 17:00

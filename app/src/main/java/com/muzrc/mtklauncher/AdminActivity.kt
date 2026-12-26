@@ -655,6 +655,7 @@ class AdminActivity : AppCompatActivity() {
                         getString(R.string.floating_home_enabled_toast),
                         Toast.LENGTH_SHORT
                     ).show()
+                    refreshFloatingAndScheduleUi()
                 } else {
                     waitingOverlayPermission = true
                     refreshFloatingAndScheduleUi()
@@ -679,8 +680,13 @@ class AdminActivity : AppCompatActivity() {
                     getString(R.string.floating_home_disabled_toast),
                     Toast.LENGTH_SHORT
                 ).show()
+                refreshFloatingAndScheduleUi()
             }
         }
+
+        binding.btnFloatSizeMedium.setOnClickListener { selectFloatingHomeSize(LauncherPrefs.FLOATING_SIZE_MEDIUM) }
+        binding.btnFloatSizeLarge.setOnClickListener { selectFloatingHomeSize(LauncherPrefs.FLOATING_SIZE_LARGE) }
+        binding.btnFloatSizeXLarge.setOnClickListener { selectFloatingHomeSize(LauncherPrefs.FLOATING_SIZE_XLARGE) }
 
         binding.switchUsageSchedule.setOnCheckedChangeListener { _, isChecked ->
             if (isUpdatingControlSwitches) return@setOnCheckedChangeListener
@@ -912,7 +918,10 @@ class AdminActivity : AppCompatActivity() {
         if (prefs.isFloatingHomeEnabled && !overlayGranted) {
             prefs.isFloatingHomeEnabled = false
         }
-        binding.switchFloatingHome.isChecked = prefs.isFloatingHomeEnabled && overlayGranted
+        val floatingActive = prefs.isFloatingHomeEnabled && overlayGranted
+        binding.switchFloatingHome.isChecked = floatingActive
+        binding.floatingHomeSizeBox.alpha = if (floatingActive) 1.0f else 0.6f
+        updateFloatingSizeButtonsStyle()
 
         val scheduleEnabled = prefs.isScheduleEnabled
         val startStr = UsageScheduleManager.formatMinutes(prefs.scheduleStartMinutes)
@@ -963,6 +972,11 @@ class AdminActivity : AppCompatActivity() {
     private fun selectGridColumns(mode: Int) {
         prefs.gridColumnMode = mode
         updateGridColumnButtonsStyle()
+    }
+
+    private fun selectFloatingHomeSize(mode: Int) {
+        prefs.floatingHomeSizeMode = mode
+        updateFloatingSizeButtonsStyle()
     }
 
     private fun applyOrientationSetting() {
@@ -1081,6 +1095,7 @@ class AdminActivity : AppCompatActivity() {
             binding.tvThemeDesc,
             binding.tvGridColumnsDesc,
             binding.tvFloatingHomeDesc,
+            binding.tvFloatingHomeSizeLabel,
             binding.tvScheduleDesc,
             binding.tvScheduleLockScreenDesc,
             binding.tvEyeBreakDesc,
@@ -1118,6 +1133,7 @@ class AdminActivity : AppCompatActivity() {
 
         updateOrientationButtonsStyle()
         updateGridColumnButtonsStyle()
+        updateFloatingSizeButtonsStyle()
         appListAdapter.updateTheme(isDark)
     }
 
@@ -1172,6 +1188,31 @@ class AdminActivity : AppCompatActivity() {
         styleBtn(binding.btnCol4, selectedMode == 4)
         styleBtn(binding.btnCol5, selectedMode == 5)
         styleBtn(binding.btnCol6, selectedMode == 6)
+    }
+
+    private fun updateFloatingSizeButtonsStyle() {
+        val isDark = prefs.isDarkTheme
+        val selectedMode = prefs.floatingHomeSizeMode
+        val inactiveBg = if (isDark) R.drawable.bg_button_secondary_dark else R.drawable.bg_button_secondary_light
+        val inactiveText = ContextCompat.getColor(
+            this,
+            if (isDark) R.color.dark_text_primary else R.color.light_text_primary
+        )
+        val activeText = ContextCompat.getColor(this, R.color.button_accent_text)
+
+        fun styleBtn(btn: Button, active: Boolean) {
+            if (active) {
+                btn.setBackgroundResource(R.drawable.bg_button_accent)
+                btn.setTextColor(activeText)
+            } else {
+                btn.setBackgroundResource(inactiveBg)
+                btn.setTextColor(inactiveText)
+            }
+        }
+
+        styleBtn(binding.btnFloatSizeMedium, selectedMode == LauncherPrefs.FLOATING_SIZE_MEDIUM)
+        styleBtn(binding.btnFloatSizeLarge, selectedMode == LauncherPrefs.FLOATING_SIZE_LARGE)
+        styleBtn(binding.btnFloatSizeXLarge, selectedMode == LauncherPrefs.FLOATING_SIZE_XLARGE)
     }
 
     companion object {
