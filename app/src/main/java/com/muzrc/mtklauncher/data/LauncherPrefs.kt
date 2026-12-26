@@ -18,6 +18,16 @@ class LauncherPrefs(context: Context) {
         get() = prefs.getInt(KEY_ORIENTATION_MODE, ORIENTATION_AUTO)
         set(value) = prefs.edit().putInt(KEY_ORIENTATION_MODE, value).apply()
 
+    var gridColumnMode: Int
+        get() {
+            val saved = prefs.getInt(KEY_GRID_COLUMN_MODE, GRID_COLUMNS_AUTO)
+            return if (saved in MIN_GRID_COLUMNS..MAX_GRID_COLUMNS) saved else GRID_COLUMNS_AUTO
+        }
+        set(value) {
+            val normalized = if (value in MIN_GRID_COLUMNS..MAX_GRID_COLUMNS) value else GRID_COLUMNS_AUTO
+            prefs.edit().putInt(KEY_GRID_COLUMN_MODE, normalized).apply()
+        }
+
     var isImmersiveMode: Boolean
         get() = prefs.getBoolean(KEY_IMMERSIVE_MODE, false)
         set(value) = prefs.edit().putBoolean(KEY_IMMERSIVE_MODE, value).apply()
@@ -146,6 +156,7 @@ class LauncherPrefs(context: Context) {
         private const val PREFS_NAME = "mtk_launcher_prefs"
         private const val KEY_DARK_THEME = "is_dark_theme"
         private const val KEY_ORIENTATION_MODE = "orientation_mode"
+        private const val KEY_GRID_COLUMN_MODE = "grid_column_mode"
         private const val KEY_IMMERSIVE_MODE = "is_immersive_mode"
         private const val KEY_STATUS_BAR_LOCKED = "device_owner_status_bar_locked"
         private const val KEY_PERSISTENT_HOME_LOCKED = "device_owner_persistent_home_locked"
@@ -163,6 +174,10 @@ class LauncherPrefs(context: Context) {
         const val ORIENTATION_AUTO = 0
         const val ORIENTATION_LANDSCAPE = 1
         const val ORIENTATION_PORTRAIT = 2
+
+        const val GRID_COLUMNS_AUTO = 0
+        const val MIN_GRID_COLUMNS = 2
+        const val MAX_GRID_COLUMNS = 6
 
         const val MAX_FAILED_ATTEMPTS = 5
         const val LOCKOUT_DURATION_MS = 30_000L

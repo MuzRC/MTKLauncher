@@ -10,7 +10,7 @@
     android:paddingEnd="24dp"
     android:paddingBottom="16dp">
 
-    <!-- Bar Atas: Kiri (Jam + Tarikh - Pintu Rahsia Ketuk 5x) -->
+    <!-- Bar Atas: Kiri (Jam dengan Saat + Tarikh - Pintu Rahsia Ketuk 5x) -->
     <LinearLayout
         android:id="@+id/clockContainer"
         android:layout_width="wrap_content"
@@ -18,7 +18,7 @@
         android:clickable="true"
         android:focusable="true"
         android:orientation="vertical"
-        android:paddingEnd="16dp"
+        android:paddingEnd="12dp"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
@@ -27,10 +27,12 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:fontFamily="sans-serif-medium"
+            android:fontFeatureSettings="tnum"
             android:includeFontPadding="false"
-            android:text="08:30"
+            android:maxLines="1"
+            android:text="08:30:00"
             android:textColor="@color/dark_text_primary"
-            android:textSize="40sp"
+            android:textSize="36sp"
             android:textStyle="bold" />
 
         <TextView
@@ -38,20 +40,24 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
+            android:maxLines="1"
             android:text="Sabtu, 26 Dis 2026"
             android:textColor="@color/dark_text_secondary"
             android:textSize="14sp" />
     </LinearLayout>
 
-    <!-- Bar Atas: Kanan (Status Wi-Fi & Bateri) -->
+    <!-- Bar Atas: Kanan (Status Wi-Fi SSID & Bateri) -->
     <LinearLayout
         android:id="@+id/statusContainer"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
+        app:layout_constrainedWidth="true"
         app:layout_constraintBottom_toBottomOf="@id/clockContainer"
         app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintHorizontal_bias="1.0"
+        app:layout_constraintStart_toEndOf="@id/clockContainer"
         app:layout_constraintTop_toTopOf="@id/clockContainer">
 
         <LinearLayout
@@ -77,6 +83,9 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:maxWidth="140dp"
                 android:text="@string/wifi_connected"
                 android:textColor="@color/dark_text_primary"
                 android:textSize="13sp"
@@ -105,6 +114,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
+                android:maxLines="1"
                 android:text="100%"
                 android:textColor="@color/battery_high"
                 android:textSize="13sp"

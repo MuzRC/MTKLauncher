@@ -105,6 +105,9 @@
     <string name="admin_orient_auto">Auto</string>
     <string name="admin_orient_landscape">Landskap</string>
     <string name="admin_orient_portrait">Potret</string>
+    <string name="admin_grid_columns_title">Jumlah Kotak Paparan Utama</string>
+    <string name="admin_grid_columns_desc">Auto (4 landskap / 3 potret) atau laras tetap 2 hingga 6 kolum</string>
+    <string name="admin_grid_col_auto">Auto</string>
     <string name="admin_immersive_title">Mod Imersif (Sembunyi Bar Status)</string>
     <string name="admin_immersive_desc">Sorok bar atas sistem di Skrin Utama Budak</string>
     <string name="admin_btn_change_pin">Tukar PIN</string>

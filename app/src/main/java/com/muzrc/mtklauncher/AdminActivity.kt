@@ -605,6 +605,13 @@ class AdminActivity : AppCompatActivity() {
         binding.btnOrientLandscape.setOnClickListener { selectOrientation(LauncherPrefs.ORIENTATION_LANDSCAPE) }
         binding.btnOrientPortrait.setOnClickListener { selectOrientation(LauncherPrefs.ORIENTATION_PORTRAIT) }
 
+        binding.btnColAuto.setOnClickListener { selectGridColumns(LauncherPrefs.GRID_COLUMNS_AUTO) }
+        binding.btnCol2.setOnClickListener { selectGridColumns(2) }
+        binding.btnCol3.setOnClickListener { selectGridColumns(3) }
+        binding.btnCol4.setOnClickListener { selectGridColumns(4) }
+        binding.btnCol5.setOnClickListener { selectGridColumns(5) }
+        binding.btnCol6.setOnClickListener { selectGridColumns(6) }
+
         binding.btnChangePin.setOnClickListener {
             PinGateDialog(
                 context = this,
@@ -628,6 +635,11 @@ class AdminActivity : AppCompatActivity() {
         prefs.orientationMode = mode
         applyOrientationSetting()
         updateOrientationButtonsStyle()
+    }
+
+    private fun selectGridColumns(mode: Int) {
+        prefs.gridColumnMode = mode
+        updateGridColumnButtonsStyle()
     }
 
     private fun applyOrientationSetting() {
@@ -717,16 +729,23 @@ class AdminActivity : AppCompatActivity() {
 
         // Seksyen 4: Kawalan Skrin & Keselamatan
         binding.tvSectionControls.setTextColor(accentText)
-        listOf(binding.cardThemeRow, binding.cardOrientationRow, binding.cardImmersiveRow).forEach { card ->
+        listOf(
+            binding.cardThemeRow,
+            binding.cardOrientationRow,
+            binding.cardGridColumnsRow,
+            binding.cardImmersiveRow
+        ).forEach { card ->
             card.setBackgroundResource(cardBg)
         }
         listOf(
             binding.tvThemeLabel,
             binding.tvOrientationLabel,
+            binding.tvGridColumnsLabel,
             binding.tvImmersiveLabel
         ).forEach { it.setTextColor(primaryText) }
         listOf(
             binding.tvThemeDesc,
+            binding.tvGridColumnsDesc,
             binding.tvImmersiveDesc
         ).forEach { it.setTextColor(secondaryText) }
 
@@ -741,6 +760,7 @@ class AdminActivity : AppCompatActivity() {
         binding.etSearchApps.setHintTextColor(secondaryText)
 
         updateOrientationButtonsStyle()
+        updateGridColumnButtonsStyle()
         appListAdapter.updateTheme(isDark)
     }
 
@@ -767,6 +787,34 @@ class AdminActivity : AppCompatActivity() {
         styleBtn(binding.btnOrientAuto, selectedMode == LauncherPrefs.ORIENTATION_AUTO)
         styleBtn(binding.btnOrientLandscape, selectedMode == LauncherPrefs.ORIENTATION_LANDSCAPE)
         styleBtn(binding.btnOrientPortrait, selectedMode == LauncherPrefs.ORIENTATION_PORTRAIT)
+    }
+
+    private fun updateGridColumnButtonsStyle() {
+        val isDark = prefs.isDarkTheme
+        val selectedMode = prefs.gridColumnMode
+        val inactiveBg = if (isDark) R.drawable.bg_button_secondary_dark else R.drawable.bg_button_secondary_light
+        val inactiveText = ContextCompat.getColor(
+            this,
+            if (isDark) R.color.dark_text_primary else R.color.light_text_primary
+        )
+        val activeText = ContextCompat.getColor(this, R.color.button_accent_text)
+
+        fun styleBtn(btn: Button, active: Boolean) {
+            if (active) {
+                btn.setBackgroundResource(R.drawable.bg_button_accent)
+                btn.setTextColor(activeText)
+            } else {
+                btn.setBackgroundResource(inactiveBg)
+                btn.setTextColor(inactiveText)
+            }
+        }
+
+        styleBtn(binding.btnColAuto, selectedMode == LauncherPrefs.GRID_COLUMNS_AUTO)
+        styleBtn(binding.btnCol2, selectedMode == 2)
+        styleBtn(binding.btnCol3, selectedMode == 3)
+        styleBtn(binding.btnCol4, selectedMode == 4)
+        styleBtn(binding.btnCol5, selectedMode == 5)
+        styleBtn(binding.btnCol6, selectedMode == 6)
     }
 
     companion object {
