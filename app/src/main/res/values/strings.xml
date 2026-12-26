@@ -34,9 +34,35 @@
     <string name="admin_btn_done">Selesai</string>
     <string name="admin_section_updater">KEMAS KINI APLIKASI</string>
     <string name="admin_version_format">MTKLauncher v%1$s (Build %2$d)</string>
-    <string name="admin_updater_ready_desc">Semakan automatik GitHub sedia diaktifkan pada Fasa 3.</string>
     <string name="admin_btn_check_update">Semak Kemaskini</string>
-    <string name="admin_updater_phase3_notice">Enjin muat turun &amp; auto-pasang akan diaktifkan pada Fasa 3.</string>
+
+    <!-- In-App Updater (Fasa 3) -->
+    <string name="updater_idle_desc">Semak versi terkini terus daripada GitHub MuzRC/MTKLauncher.</string>
+    <string name="updater_checking">Menyemak kemaskini daripada GitHub...</string>
+    <string name="updater_up_to_date">Aplikasi sudah pada versi terkini (v%1$s).</string>
+    <string name="updater_available_fmt">Versi baharu tersedia: v%1$s (Build %2$d)</string>
+    <string name="updater_btn_download">Muat Turun</string>
+    <string name="updater_btn_cancel_download">Batal Muat Turun</string>
+    <string name="updater_btn_install_saved">Pasang APK Tersimpan</string>
+    <string name="updater_btn_install_version">Pasang v%1$s</string>
+    <string name="updater_downloading_version">Memuat turun v%1$s di latar belakang (kekal aktif walau skrin padam)...</string>
+    <string name="updater_progress_bytes_fmt">%1$d%% • %2$s / %3$s</string>
+    <string name="updater_progress_unknown_fmt">Memuat turun... %1$s</string>
+    <string name="updater_download_complete_bar">100%% • Muat turun selesai</string>
+    <string name="updater_ready_to_install">APK v%1$s siap dimuat turun dan sedia dipasang.</string>
+    <string name="updater_cancelled">Muat turun dibatalkan.</string>
+    <string name="updater_err_download_failed">Muat turun gagal. Semak sambungan internet dan cuba lagi.</string>
+    <string name="updater_err_apk_missing">Fail APK tersimpan tidak ditemui atau sudah usang.</string>
+    <string name="updater_err_install_failed">Tidak dapat membuka pemasang APK sistem.</string>
+    <string name="updater_need_install_perm">Sila benarkan pemasangan daripada sumber ini, kemudian kembali untuk pasang APK.</string>
+    <string name="updater_notif_channel_name">Kemas Kini MTKLauncher</string>
+    <string name="updater_notif_channel_desc">Status muat turun kemas kini aplikasi di latar belakang</string>
+    <string name="updater_notif_downloading_indeterminate">Memuat turun v%1$s...</string>
+    <string name="updater_notif_downloading_pct">Memuat turun v%1$s (%2$d%%)</string>
+    <string name="updater_notif_done_title">Kemas kini v%1$s selesai</string>
+    <string name="updater_notif_done_text">Ketik untuk pasang MTKLauncher versi baharu.</string>
+    <string name="updater_notif_fail_title">Muat turun v%1$s gagal</string>
+    <string name="updater_notif_fail_text">Buka Panel Admin untuk cuba semula.</string>
 
     <string name="admin_section_shortcuts">PINTASAN SISTEM</string>
     <string name="admin_btn_wifi">Wi-Fi</string>

@@ -1,14 +1,21 @@
 package com.muzrc.mtklauncher
 
+import android.Manifest
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
+import android.content.res.ColorStateList
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
+import android.view.View
 import android.widget.Button
+import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -17,15 +24,33 @@ import com.muzrc.mtklauncher.data.LauncherPrefs
 import com.muzrc.mtklauncher.databinding.ActivityAdminBinding
 import com.muzrc.mtklauncher.ui.AdminAppListAdapter
 import com.muzrc.mtklauncher.ui.PinGateDialog
+import com.muzrc.mtklauncher.updater.ApkDownloadService
+import com.muzrc.mtklauncher.updater.ApkInstaller
+import com.muzrc.mtklauncher.updater.DownloadState
+import com.muzrc.mtklauncher.updater.DownloadStatus
+import com.muzrc.mtklauncher.updater.SavedApkInfo
+import com.muzrc.mtklauncher.updater.UpdateCheckResult
+import com.muzrc.mtklauncher.updater.UpdateInfo
+import com.muzrc.mtklauncher.updater.UpdateManager
+import java.io.File
+import java.util.Locale
 
 class AdminActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityAdminBinding
     private lateinit var prefs: LauncherPrefs
     private lateinit var repository: AppRepository
+    private lateinit var updateManager: UpdateManager
     private lateinit var appListAdapter: AdminAppListAdapter
 
     private val currentWhitelist = HashSet<String>()
+    private var availableUpdate: UpdateInfo? = null
+    private var pendingDownloadAfterNotifPerm: UpdateInfo? = null
+    private var waitingInstallPermissionApk: SavedApkInfo? = null
+
+    private val downloadStateListener: (DownloadState) -> Unit = { state ->
+        renderDownloadState(state)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -34,28 +59,327 @@ class AdminActivity : AppCompatActivity() {
 
         prefs = LauncherPrefs(this)
         repository = AppRepository(this, prefs)
+        updateManager = UpdateManager(this, prefs)
 
         applyOrientationSetting()
-        setupVersionInfo()
+        setupUpdaterSection()
         setupWhitelistSection()
         setupShortcutsSection()
         setupControlsSection()
         applyTheme()
+        refreshSavedApkState()
     }
 
-    private fun setupVersionInfo() {
+    override fun onStart() {
+        super.onStart()
+        ApkDownloadService.addListener(downloadStateListener)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshSavedApkState()
+
+        val waiting = waitingInstallPermissionApk
+        if (waiting != null && ApkInstaller.canRequestPackageInstalls(this)) {
+            waitingInstallPermissionApk = null
+            launchApkInstall(File(waiting.filePath), manual = true)
+            return
+        }
+
+        if (prefs.pendingAutoInstall) {
+            val saved = updateManager.getValidSavedApk()
+            if (saved != null) {
+                triggerAutoInstallSafe(File(saved.filePath), saved.versionCode)
+            } else {
+                prefs.pendingAutoInstall = false
+            }
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        ApkDownloadService.removeListener(downloadStateListener)
+    }
+
+    override fun onDestroy() {
+        updateManager.shutdown()
+        super.onDestroy()
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_POST_NOTIFICATIONS) {
+            val info = pendingDownloadAfterNotifPerm
+            pendingDownloadAfterNotifPerm = null
+            if (info != null) {
+                ApkDownloadService.startDownload(this, info)
+            }
+        }
+    }
+
+    private fun setupUpdaterSection() {
         binding.tvAppVersion.text = getString(
             R.string.admin_version_format,
             BuildConfig.VERSION_NAME,
             BuildConfig.VERSION_CODE
         )
+
         binding.btnCheckUpdate.setOnClickListener {
-            Toast.makeText(
-                this,
-                getString(R.string.admin_updater_phase3_notice),
-                Toast.LENGTH_SHORT
-            ).show()
+            performUpdateCheck()
         }
+
+        binding.btnDownloadUpdate.setOnClickListener {
+            if (ApkDownloadService.currentState.status == DownloadStatus.DOWNLOADING) {
+                ApkDownloadService.cancelDownload(this)
+            } else {
+                val info = availableUpdate ?: return@setOnClickListener
+                requestDownloadWithNotifCheck(info)
+            }
+        }
+
+        binding.btnInstallSavedApk.setOnClickListener {
+            val saved = updateManager.getValidSavedApk()
+            if (saved == null) {
+                Toast.makeText(this, getString(R.string.updater_err_apk_missing), Toast.LENGTH_SHORT).show()
+                refreshSavedApkState()
+                return@setOnClickListener
+            }
+            launchApkInstall(File(saved.filePath), manual = true)
+        }
+    }
+
+    private fun performUpdateCheck() {
+        binding.btnCheckUpdate.isEnabled = false
+        binding.tvUpdaterNote.text = getString(R.string.updater_checking)
+
+        updateManager.checkForUpdate { result ->
+            if (isFinishing || isDestroyed) return@checkForUpdate
+            binding.btnCheckUpdate.isEnabled = true
+
+            when (result) {
+                is UpdateCheckResult.UpToDate -> {
+                    availableUpdate = null
+                    binding.tvUpdaterNote.text = getString(
+                        R.string.updater_up_to_date,
+                        result.currentVersion
+                    )
+                    binding.tvReleaseNotes.visibility = View.GONE
+                    refreshUpdaterActionButtons()
+                }
+
+                is UpdateCheckResult.UpdateAvailable -> {
+                    availableUpdate = result.info
+                    binding.tvUpdaterNote.text = getString(
+                        R.string.updater_available_fmt,
+                        result.info.latestVersion,
+                        result.info.versionCode
+                    )
+                    if (result.info.releaseNotes.isNotBlank()) {
+                        binding.tvReleaseNotes.text = result.info.releaseNotes
+                        binding.tvReleaseNotes.visibility = View.VISIBLE
+                    } else {
+                        binding.tvReleaseNotes.visibility = View.GONE
+                    }
+                    refreshUpdaterActionButtons()
+                }
+
+                is UpdateCheckResult.Error -> {
+                    binding.tvUpdaterNote.text = result.message
+                    refreshUpdaterActionButtons()
+                }
+            }
+        }
+    }
+
+    private fun requestDownloadWithNotifCheck(info: UpdateInfo) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingDownloadAfterNotifPerm = info
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                REQ_POST_NOTIFICATIONS
+            )
+            return
+        }
+        ApkDownloadService.startDownload(this, info)
+    }
+
+    private fun renderDownloadState(state: DownloadState) {
+        when (state.status) {
+            DownloadStatus.IDLE -> {
+                binding.downloadProgressBox.visibility = View.GONE
+            }
+
+            DownloadStatus.DOWNLOADING -> {
+                binding.downloadProgressBox.visibility = View.VISIBLE
+                binding.progressDownload.isIndeterminate = state.totalBytes <= 0L
+                binding.progressDownload.progress = state.progress
+
+                binding.tvDownloadProgress.text = if (state.totalBytes > 0L) {
+                    getString(
+                        R.string.updater_progress_bytes_fmt,
+                        state.progress,
+                        formatMb(state.downloadedBytes),
+                        formatMb(state.totalBytes)
+                    )
+                } else {
+                    getString(
+                        R.string.updater_progress_unknown_fmt,
+                        formatMb(state.downloadedBytes)
+                    )
+                }
+                binding.tvUpdaterNote.text = getString(
+                    R.string.updater_downloading_version,
+                    state.targetVersion
+                )
+            }
+
+            DownloadStatus.COMPLETED -> {
+                binding.downloadProgressBox.visibility = View.VISIBLE
+                binding.progressDownload.isIndeterminate = false
+                binding.progressDownload.progress = 100
+                binding.tvDownloadProgress.text = getString(R.string.updater_download_complete_bar)
+                binding.tvUpdaterNote.text = getString(
+                    R.string.updater_ready_to_install,
+                    state.targetVersion
+                )
+                refreshSavedApkState()
+
+                val path = state.apkPath
+                if (!path.isNullOrBlank() && prefs.pendingAutoInstall) {
+                    triggerAutoInstallSafe(File(path), state.targetVersionCode)
+                }
+            }
+
+            DownloadStatus.FAILED -> {
+                binding.downloadProgressBox.visibility = View.GONE
+                binding.tvUpdaterNote.text = state.errorMessage
+                    ?: getString(R.string.updater_err_download_failed)
+            }
+
+            DownloadStatus.CANCELLED -> {
+                binding.downloadProgressBox.visibility = View.GONE
+                binding.tvUpdaterNote.text = getString(R.string.updater_cancelled)
+            }
+        }
+        refreshUpdaterActionButtons()
+    }
+
+    private fun triggerAutoInstallSafe(apkFile: File, versionCode: Int) {
+        val status = ApkInstaller.tryAutoInstallOnce(this, apkFile, versionCode)
+        when (status) {
+            ApkInstaller.InstallLaunchStatus.LAUNCHED -> {
+                prefs.pendingAutoInstall = false
+            }
+
+            ApkInstaller.InstallLaunchStatus.NEED_PERMISSION -> {
+                prefs.pendingAutoInstall = false
+                waitingInstallPermissionApk = updateManager.getValidSavedApk()
+                Toast.makeText(
+                    this,
+                    getString(R.string.updater_need_install_perm),
+                    Toast.LENGTH_LONG
+                ).show()
+                ApkInstaller.openUnknownSourcesSettings(this)
+            }
+
+            ApkInstaller.InstallLaunchStatus.ALREADY_TRIGGERED -> {
+                prefs.pendingAutoInstall = false
+            }
+
+            else -> Unit
+        }
+    }
+
+    private fun launchApkInstall(apkFile: File, manual: Boolean) {
+        val status = if (manual) {
+            ApkInstaller.installManual(this, apkFile)
+        } else {
+            ApkInstaller.tryAutoInstallOnce(this, apkFile, prefs.savedApkVersionCode)
+        }
+        when (status) {
+            ApkInstaller.InstallLaunchStatus.NEED_PERMISSION -> {
+                waitingInstallPermissionApk = updateManager.getValidSavedApk()
+                Toast.makeText(
+                    this,
+                    getString(R.string.updater_need_install_perm),
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+
+            ApkInstaller.InstallLaunchStatus.FILE_MISSING -> {
+                Toast.makeText(this, getString(R.string.updater_err_apk_missing), Toast.LENGTH_SHORT).show()
+                refreshSavedApkState()
+            }
+
+            ApkInstaller.InstallLaunchStatus.FAILED -> {
+                Toast.makeText(this, getString(R.string.updater_err_install_failed), Toast.LENGTH_SHORT).show()
+            }
+
+            else -> Unit
+        }
+    }
+
+    private fun refreshSavedApkState() {
+        val saved = updateManager.getValidSavedApk()
+        if (saved != null) {
+            binding.btnInstallSavedApk.text = getString(
+                R.string.updater_btn_install_version,
+                saved.versionName
+            )
+            binding.btnInstallSavedApk.visibility = View.VISIBLE
+        } else {
+            binding.btnInstallSavedApk.visibility = View.GONE
+        }
+        refreshUpdaterActionButtons()
+    }
+
+    private fun refreshUpdaterActionButtons() {
+        val isDownloading = ApkDownloadService.currentState.status == DownloadStatus.DOWNLOADING
+        val hasAvailable = availableUpdate != null
+        val hasSavedApk = binding.btnInstallSavedApk.visibility == View.VISIBLE
+
+        if (isDownloading) {
+            binding.btnDownloadUpdate.visibility = View.VISIBLE
+            binding.btnDownloadUpdate.text = getString(R.string.updater_btn_cancel_download)
+            binding.btnCheckUpdate.isEnabled = false
+        } else if (hasAvailable) {
+            binding.btnDownloadUpdate.visibility = View.VISIBLE
+            binding.btnDownloadUpdate.text = getString(R.string.updater_btn_download)
+            binding.btnCheckUpdate.isEnabled = true
+        } else {
+            binding.btnDownloadUpdate.visibility = View.GONE
+            binding.btnCheckUpdate.isEnabled = true
+        }
+
+        val showDownloadBtn = binding.btnDownloadUpdate.visibility == View.VISIBLE
+        binding.updaterActionRow.visibility = if (showDownloadBtn || hasSavedApk) {
+            View.VISIBLE
+        } else {
+            View.GONE
+        }
+
+        val lp = binding.btnInstallSavedApk.layoutParams as LinearLayout.LayoutParams
+        lp.marginStart = if (showDownloadBtn) dpToPx(8) else 0
+        binding.btnInstallSavedApk.layoutParams = lp
+    }
+
+    private fun formatMb(bytes: Long): String {
+        val mb = bytes.toDouble() / (1024.0 * 1024.0)
+        return String.format(Locale.US, "%.2f MB", mb)
+    }
+
+    private fun dpToPx(dp: Int): Int {
+        return (dp * resources.displayMetrics.density).toInt()
     }
 
     private fun setupWhitelistSection() {
@@ -208,6 +532,12 @@ class AdminActivity : AppCompatActivity() {
         binding.cardUpdater.setBackgroundResource(cardBg)
         binding.tvAppVersion.setTextColor(primaryText)
         binding.tvUpdaterNote.setTextColor(secondaryText)
+        binding.tvReleaseNotes.setBackgroundResource(inputBg)
+        binding.tvReleaseNotes.setTextColor(primaryText)
+        binding.tvDownloadProgress.setTextColor(secondaryText)
+        binding.progressDownload.progressTintList = ColorStateList.valueOf(accentText)
+        binding.btnInstallSavedApk.setBackgroundResource(secondaryBtnBg)
+        binding.btnInstallSavedApk.setTextColor(primaryText)
 
         // Seksyen 2: Whitelist
         binding.tvSectionWhitelist.setTextColor(accentText)
@@ -268,5 +598,9 @@ class AdminActivity : AppCompatActivity() {
         styleBtn(binding.btnOrientAuto, selectedMode == LauncherPrefs.ORIENTATION_AUTO)
         styleBtn(binding.btnOrientLandscape, selectedMode == LauncherPrefs.ORIENTATION_LANDSCAPE)
         styleBtn(binding.btnOrientPortrait, selectedMode == LauncherPrefs.ORIENTATION_PORTRAIT)
+    }
+
+    companion object {
+        private const val REQ_POST_NOTIFICATIONS = 401
     }
 }

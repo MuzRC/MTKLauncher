@@ -38,16 +38,16 @@ Tema UI       : Dwi-Tema (Dark Midnight Lalai & Soft Day, Tukar di Panel Admin)
   * Tetapan Kali Pertama: Aplikasi meminta penciptaan PIN Admin (4-6 digit + pengesahan) sebaik pertama kali dibuka jika PIN belum wujud.
   * Pintu Rahsia: Ketuk Jam 5 kali dalam 3 saat untuk buka Dialog PIN Admin (PinGateDialog.kt).
   * Keselamatan PIN (PinSecurity.kt): Disimpan secara hash SHA-256 (10,000 pusingan) + salt 16-byte rawak dengan perbandingan masa tetap (MessageDigest.isEqual); sekatan automatik 30 saat (SystemClock.elapsedRealtime) jika salah 5 kali berturut-turut beserta animasi gegar.
-  * Panel Kawalan Admin (AdminActivity.kt): Susunan 1-baris lapang merangkumi kedudukan atas Semak Kemaskini (persediaan Fasa 3), 3 pintasan pantas (Wi-Fi, Settings, Pelancar Asal/Home App), suis Dwi-Tema Gelap/Cerah, kunci orientasi (Auto / Landskap / Potret), suis Mod Imersif sembunyi bar status, butang Tukar PIN, dan senarai penuh app dengan kotak carian + suis On/Off whitelist.
-- Sistem In-App Updater (Peraturan 8 - DIRANCANG FASA 3):
-  * Butang manual "Semak Kemaskini" + "Muat Turun" + "Pasang APK Tersimpan" di bahagian atas Panel Admin (merujuk version.json dari GitHub MuzRC/MTKLauncher).
-  * ApkDownloadService (ForegroundService dataSync + PARTIAL_WAKE_LOCK) untuk muat turun berterusan walaupun skrin dimatikan (screen off).
-  * ApkInstaller dengan auto-install satu kali (tryAutoInstallOnce) melalui FileProvider tanpa membeku (anti-freeze).
+  * Panel Kawalan Admin (AdminActivity.kt): Susunan 1-baris lapang merangkumi kedudukan atas Semak Kemaskini, 3 pintasan pantas (Wi-Fi, Settings, Pelancar Asal/Home App), suis Dwi-Tema Gelap/Cerah, kunci orientasi (Auto / Landskap / Potret), suis Mod Imersif sembunyi bar status, butang Tukar PIN, dan senarai penuh app dengan kotak carian + suis On/Off whitelist.
+- Semakan Sistem In-App Updater (Peraturan 8 - DISAHKAN AKTIF FASA 3):
+  * Butang manual "Semak Kemaskini" + "Muat Turun" / "Batal Muat Turun" + "Pasang APK Tersimpan" terletak di kedudukan utama atas dalam AdminActivity.kt (merujuk version.json rasmi dari GitHub MuzRC/MTKLauncher menggunakan org.json.JSONObject tanpa pustaka berat).
+  * ApkDownloadService.kt jalankan muat turun berterusan di Foreground Service (dataSync) bersama PARTIAL_WAKE_LOCK dan WifiLock walaupun skrin dimatikan (screen off), menyokong ubah hala (redirect) GitHub Releases, bar kemajuan langsung (dikekang kadar kemas kini untuk cip MT6750), dan pembersihan APK lama automatik.
+  * ApkInstaller.kt laksana auto-install satu kali (tryAutoInstallOnce) secara tidak menyekat (non-blocking Handler) melalui FileProvider selepas muat turun selesai, lengkap dengan semakan izin canRequestPackageInstalls() serta bendera anti-gandaan untuk mengelakkan aplikasi membeku (install freeze).
 - Pengoptimuman R8 (DIRANCANG PASCA-FASA 3):
   * Diaktifkan selepas Fasa 3 lulus ujian penuh pada tablet (isMinifyEnabled + isShrinkResources) untuk mengecilkan APK dan melajukan cold start pada MT6750.
 
 ------------------------------------------------------------
-2. STRUKTUR DIREKTORI SEMASA (FASA 2)
+2. STRUKTUR DIREKTORI SEMASA (FASA 3)
 ------------------------------------------------------------
 MTKLauncher/
 ├── .github/
@@ -73,10 +73,15 @@ MTKLauncher/
         │   │   └── AppItem.kt
         │   ├── security/
         │   │   └── PinSecurity.kt
-        │   └── ui/
-        │       ├── AdminAppListAdapter.kt
-        │       ├── AppGridAdapter.kt
-        │       └── PinGateDialog.kt
+        │   ├── ui/
+        │   │   ├── AdminAppListAdapter.kt
+        │   │   ├── AppGridAdapter.kt
+        │   │   └── PinGateDialog.kt
+        │   └── updater/
+        │       ├── ApkDownloadService.kt
+        │       ├── ApkInstaller.kt
+        │       ├── UpdateManager.kt
+        │       └── UpdateModels.kt
         └── res/
             ├── drawable/
             │   ├── bg_button_accent.xml
@@ -106,52 +111,42 @@ MTKLauncher/
             ├── mipmap-anydpi-v26/
             │   ├── ic_launcher.xml
             │   └── ic_launcher_round.xml
-            └── values/
-                ├── colors.xml
-                ├── strings.xml
-                └── themes.xml
+            ├── values/
+            │   ├── colors.xml
+            │   ├── strings.xml
+            │   └── themes.xml
+            └── xml/
+                └── file_paths.xml
 
 ------------------------------------------------------------
 3. REKOD KERJA (SUDAH / SEDANG / PERANCANGAN)
 ------------------------------------------------------------
 [SUDAH DILAKSANAKAN]
 - FASA 1 + PATCH 1 (BUILD HIJAU): Rangka projek Android ringan (Kotlin + XML View), workflow GitHub Actions build-apk.yml rasmi MTKLauncher, dokumen handoff.txt, ikon pelancar vektor, AndroidManifest berdaftar sebagai HOME Launcher, Skrin Utama Budak Dwi-Tema dengan Jam/Tarikh, status Wi-Fi & Bateri dinamik, dan grid kad terkunci mati.
-- FASA 2: Enjin keselamatan PIN (PinSecurity SHA-256 + salt), Dialog PIN Admin (setup kali pertama, pengesahan ketuk Jam 5x, tukar PIN, sekatan 30 saat jika salah 5x), dan Panel Kawalan Admin penuh (senarai whitelist app + carian, suis tema Gelap/Cerah, kunci orientasi Auto/Landskap/Potret, mod imersif sembunyi bar status, serta pintasan Wi-Fi / Settings / Pelancar Asal).
+- FASA 2 (BUILD HIJAU): Enjin keselamatan PIN (PinSecurity SHA-256 + salt), Dialog PIN Admin (setup kali pertama, pengesahan ketuk Jam 5x, tukar PIN, sekatan 30 saat jika salah 5x), dan Panel Kawalan Admin penuh (senarai whitelist app + carian, suis tema Gelap/Cerah, kunci orientasi Auto/Landskap/Potret, mod imersif sembunyi bar status, serta pintasan Wi-Fi / Settings / Pelancar Asal).
+- FASA 3: Sistem In-App Updater lengkap dalam Panel Admin (UpdateModels, UpdateManager, ApkDownloadService ForegroundService dataSync + PARTIAL_WAKE_LOCK + WifiLock untuk muat turun berterusan walaupun skrin padam, ApkInstaller auto-install satu-kali anti-freeze melalui FileProvider + semakan izin sumber tidak diketahui, paparan nota keluaran, bar kemajuan langsung, dan butang Pasang APK Tersimpan).
 
 [SEDANG DILAKSANAKAN]
-- Ujian binaan (compile) Fasa 2 di GitHub Actions dan ujian lapangan Panel Admin + kunci PIN pada tablet ZMX XT30J.
+- Ujian binaan (compile) Fasa 3 di GitHub Actions dan ujian lapangan In-App Updater (termasuk ujian muat turun skrin padam & auto-pasang) pada tablet ZMX XT30J.
 
 [DALAM PERANCANGAN]
-- FASA 3: Sistem In-App Updater lengkap dalam Panel Admin (UpdateModels, UpdateManager, ApkDownloadService ForegroundService + PARTIAL_WAKE_LOCK, ApkInstaller auto-install anti-freeze, FileProvider).
-- PASCA-FASA 3: Pengaktifan R8 (isMinifyEnabled & isShrinkResources) untuk pengecilan APK dan kelajuan cold start pada MT6750.
+- PASCA-FASA 3: Pengaktifan R8 (isMinifyEnabled & isShrinkResources) selepas Fasa 3 lulus ujian lapangan untuk mengecilkan APK dan melajukan cold start pada cip MT6750.
 
 ------------------------------------------------------------
-4. REKOD PERUBAHAN STRUKTUR FAIL (FASA 2)
+4. REKOD PERUBAHAN STRUKTUR FAIL (FASA 3)
 ------------------------------------------------------------
 [DITAMBAH]
-- app/src/main/java/com/muzrc/mtklauncher/AdminActivity.kt
-- app/src/main/java/com/muzrc/mtklauncher/security/PinSecurity.kt
-- app/src/main/java/com/muzrc/mtklauncher/ui/AdminAppListAdapter.kt
-- app/src/main/java/com/muzrc/mtklauncher/ui/PinGateDialog.kt
-- app/src/main/res/drawable/bg_button_accent.xml
-- app/src/main/res/drawable/bg_button_secondary_dark.xml
-- app/src/main/res/drawable/bg_button_secondary_light.xml
-- app/src/main/res/drawable/bg_input_dark.xml
-- app/src/main/res/drawable/bg_input_light.xml
-- app/src/main/res/drawable/bg_pin_dot_empty.xml
-- app/src/main/res/drawable/bg_pin_dot_filled.xml
-- app/src/main/res/drawable/bg_pin_key_dark.xml
-- app/src/main/res/drawable/bg_pin_key_light.xml
-- app/src/main/res/layout/activity_admin.xml
-- app/src/main/res/layout/dialog_pin_gate.xml
-- app/src/main/res/layout/item_admin_app.xml
+- app/src/main/java/com/muzrc/mtklauncher/updater/ApkDownloadService.kt
+- app/src/main/java/com/muzrc/mtklauncher/updater/ApkInstaller.kt
+- app/src/main/java/com/muzrc/mtklauncher/updater/UpdateManager.kt
+- app/src/main/java/com/muzrc/mtklauncher/updater/UpdateModels.kt
+- app/src/main/res/xml/file_paths.xml
 
 [DIUBAH]
 - app/src/main/AndroidManifest.xml
-- app/src/main/java/com/muzrc/mtklauncher/MainActivity.kt
-- app/src/main/java/com/muzrc/mtklauncher/data/AppRepository.kt
+- app/src/main/java/com/muzrc/mtklauncher/AdminActivity.kt
 - app/src/main/java/com/muzrc/mtklauncher/data/LauncherPrefs.kt
-- app/src/main/res/values/colors.xml
+- app/src/main/res/layout/activity_admin.xml
 - app/src/main/res/values/strings.xml
 - handoff.txt
 

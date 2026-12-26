@@ -22,6 +22,42 @@ class LauncherPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_IMMERSIVE_MODE, false)
         set(value) = prefs.edit().putBoolean(KEY_IMMERSIVE_MODE, value).apply()
 
+    val savedApkPath: String?
+        get() = prefs.getString(KEY_SAVED_APK_PATH, null)
+
+    val savedApkVersion: String?
+        get() = prefs.getString(KEY_SAVED_APK_VERSION, null)
+
+    val savedApkVersionCode: Int
+        get() = prefs.getInt(KEY_SAVED_APK_CODE, 0)
+
+    var pendingAutoInstall: Boolean
+        get() = prefs.getBoolean(KEY_PENDING_AUTO_INSTALL, false)
+        set(value) = prefs.edit().putBoolean(KEY_PENDING_AUTO_INSTALL, value).apply()
+
+    fun saveDownloadedApk(
+        path: String,
+        versionName: String,
+        versionCode: Int,
+        pendingAutoInstall: Boolean
+    ) {
+        prefs.edit()
+            .putString(KEY_SAVED_APK_PATH, path)
+            .putString(KEY_SAVED_APK_VERSION, versionName)
+            .putInt(KEY_SAVED_APK_CODE, versionCode)
+            .putBoolean(KEY_PENDING_AUTO_INSTALL, pendingAutoInstall)
+            .apply()
+    }
+
+    fun clearSavedApk() {
+        prefs.edit()
+            .remove(KEY_SAVED_APK_PATH)
+            .remove(KEY_SAVED_APK_VERSION)
+            .remove(KEY_SAVED_APK_CODE)
+            .putBoolean(KEY_PENDING_AUTO_INSTALL, false)
+            .apply()
+    }
+
     fun hasPin(): Boolean {
         return !prefs.getString(KEY_PIN_HASH, null).isNullOrBlank() &&
             !prefs.getString(KEY_PIN_SALT, null).isNullOrBlank()
@@ -48,7 +84,6 @@ class LauncherPrefs(context: Context) {
         val until = prefs.getLong(KEY_LOCKOUT_UNTIL_ELAPSED, 0L)
         val now = SystemClock.elapsedRealtime()
         if (until <= 0L) return 0L
-        // Jika peranti sudah reboot (elapsedRealtime kecil semula), reset kunci lama
         if (until - now > LOCKOUT_DURATION_MS + 5_000L) {
             resetFailedAttempts()
             return 0L
@@ -105,6 +140,10 @@ class LauncherPrefs(context: Context) {
         private const val KEY_PIN_SALT = "admin_pin_salt"
         private const val KEY_FAILED_ATTEMPTS = "pin_failed_attempts"
         private const val KEY_LOCKOUT_UNTIL_ELAPSED = "pin_lockout_until_elapsed"
+        private const val KEY_SAVED_APK_PATH = "updater_saved_apk_path"
+        private const val KEY_SAVED_APK_VERSION = "updater_saved_apk_version"
+        private const val KEY_SAVED_APK_CODE = "updater_saved_apk_code"
+        private const val KEY_PENDING_AUTO_INSTALL = "updater_pending_auto_install"
 
         const val ORIENTATION_AUTO = 0
         const val ORIENTATION_LANDSCAPE = 1
