@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">MTKLauncher</string>
-    <string name="device_admin_desc">Kawalan Device Owner MTKLauncher untuk kunci bar notifikasi, pelancar kekal, dan Recent Items.</string>
+    <string name="device_admin_desc">Kawalan Device Owner MTKLauncher untuk kunci bar notifikasi, pelancar kekal, Recent Items, dan jadual waktu rehat.</string>
     <string name="wifi_connected">Wi-Fi</string>
     <string name="wifi_disconnected">Tiada Wi-Fi</string>
     <string name="battery_percent_format">%1$d%%</string>
@@ -11,6 +11,12 @@
     <string name="cd_wifi_status">Status Wi-Fi</string>
     <string name="cd_battery_status">Status Bateri</string>
     <string name="cd_app_icon">Ikon Aplikasi</string>
+
+    <!-- Skrin Waktu Rehat & Butang Terapung (Fasa 7) -->
+    <string name="floating_home_label">Utama</string>
+    <string name="rest_mode_title">Waktu Rehat Tablet</string>
+    <string name="rest_mode_message_fmt">Masa penggunaan tablet telah tamat.\nBoleh digunakan semula pada jam %1$s.</string>
+    <string name="rest_mode_admin_hint">Ibu bapa: ketuk jam 5 kali untuk buka Panel Admin.</string>
 
     <!-- PIN Gate -->
     <string name="pin_setup_title">Cipta PIN Admin</string>
@@ -65,18 +71,18 @@
     <string name="updater_notif_fail_title">Muat turun v%1$s gagal</string>
     <string name="updater_notif_fail_text">Buka Panel Admin untuk cuba semula.</string>
 
-    <!-- Mod Device Owner (Fasa 4 & Fasa 5) -->
+    <!-- Mod Device Owner (Fasa 4, Fasa 5 & Fasa 7) -->
     <string name="admin_section_device_owner">MOD DEVICE OWNER (KUNCI KETAT)</string>
     <string name="do_status_label">Status Device Owner</string>
     <string name="do_status_active">AKTIF</string>
     <string name="do_status_inactive">BELUM AKTIF</string>
     <string name="do_inactive_hint">Untuk aktifkan: buang sementara akaun Google di Settings, kemudian jalankan via ADB:\nadb shell dpm set-device-owner com.muzrc.mtklauncher/.security.MtkDeviceAdminReceiver</string>
     <string name="do_lock_statusbar_title">Kunci Bar Notifikasi</string>
-    <string name="do_lock_statusbar_desc">Matikan terus tarik turun Quick Settings &amp; ikon Settings di semua skrin</string>
+    <string name="do_lock_statusbar_desc">Matikan terus tarik turun Quick Settings &amp; ikon Settings di semua skrin (termasuk Direct Boot selepas restart)</string>
     <string name="do_persistent_home_title">Kunci Pelancar Kekal</string>
     <string name="do_persistent_home_desc">Ikat MTKLauncher kekal walaupun selepas restart atau kemas kini APK</string>
     <string name="do_lock_recent_title">Kunci Recent Items (Kiosk)</string>
-    <string name="do_lock_recent_desc">Halang butang Recent/Overview di semua aplikasi dibenarkan. Pada Android 8.0, butang Home juga disorok (guna Back untuk pulang)</string>
+    <string name="do_lock_recent_desc">Halang butang Recent/Overview di semua aplikasi dibenarkan. Pada Android 8.0, butang Home juga disorok (guna Back atau Butang Terapung)</string>
     <string name="do_btn_release">Lepas Status Device Owner</string>
     <string name="do_err_not_active">Aktifkan Device Owner melalui ADB dahulu untuk menggunakan suis ini.</string>
     <string name="do_err_apply_policy">Gagal mengemas kini polisi Device Owner.</string>
@@ -108,6 +114,26 @@
     <string name="admin_grid_columns_title">Jumlah Kotak Paparan Utama</string>
     <string name="admin_grid_columns_desc">Auto (4 landskap / 3 potret) atau laras tetap 2 hingga 6 kolum</string>
     <string name="admin_grid_col_auto">Auto</string>
+
+    <!-- Kawalan Butang Terapung & Jadual Waktu (Fasa 7) -->
+    <string name="admin_floating_home_title">Butang Terapung Balik Utama</string>
+    <string name="admin_floating_home_desc">Papar butang pulang kecil di penjuru atas dalam aplikasi budak (boleh diseret, sesuai bersama Kunci Recent Items)</string>
+    <string name="floating_home_enabled_toast">Butang Terapung Balik Utama diaktifkan.</string>
+    <string name="floating_home_disabled_toast">Butang Terapung Balik Utama dimatikan.</string>
+    <string name="floating_home_need_perm">Sila benarkan izin Papar di atas aplikasi lain untuk MTKLauncher, kemudian kembali.</string>
+    <string name="floating_home_perm_denied">Izin tindihan skrin belum dibenarkan.</string>
+
+    <string name="admin_schedule_title">Jadual Waktu Guna Tablet</string>
+    <string name="admin_schedule_desc">Tetapkan waktu mula dan waktu kunci (Skrin Waktu Rehat) secara automatik</string>
+    <string name="admin_schedule_active_desc">Aktif: dibenarkan %1$s hingga %2$s (kekal terkunci selepas restart)</string>
+    <string name="admin_schedule_btn_start_fmt">Mula: %1$s</string>
+    <string name="admin_schedule_btn_lock_fmt">Kunci: %1$s</string>
+    <string name="admin_schedule_lock_screen_title">Padam Skrin Automatik</string>
+    <string name="admin_schedule_lock_screen_desc">Matikan skrin serta-merta apabila waktu kunci tiba (guna Device Owner)</string>
+    <string name="schedule_enabled_toast">Jadual waktu aktif (%1$s – %2$s).</string>
+    <string name="schedule_disabled_toast">Jadual waktu guna tablet dimatikan.</string>
+    <string name="schedule_err_same_time">Waktu mula dan waktu kunci tidak boleh sama.</string>
+
     <string name="admin_immersive_title">Mod Imersif (Sembunyi Bar Status)</string>
     <string name="admin_immersive_desc">Sorok bar atas sistem di Skrin Utama Budak</string>
     <string name="admin_btn_change_pin">Tukar PIN</string>

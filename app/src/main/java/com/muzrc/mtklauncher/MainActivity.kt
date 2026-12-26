@@ -18,6 +18,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.view.View
 import android.widget.Toast
@@ -31,7 +32,9 @@ import com.muzrc.mtklauncher.data.AppRepository
 import com.muzrc.mtklauncher.data.LauncherPrefs
 import com.muzrc.mtklauncher.databinding.ActivityMainBinding
 import com.muzrc.mtklauncher.security.DeviceOwnerManager
+import com.muzrc.mtklauncher.security.UsageScheduleManager
 import com.muzrc.mtklauncher.ui.AppGridAdapter
+import com.muzrc.mtklauncher.ui.FloatingHomeOverlay
 import com.muzrc.mtklauncher.ui.PinGateDialog
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -58,12 +61,15 @@ class MainActivity : AppCompatActivity() {
     private var isClockTickerRunning = false
     private var isBatteryCharging = false
     private var isNetworkCallbackRegistered = false
+    private var isRestModeDisplayed = false
+    private var hasLoadedApps = false
     private var batteryPulseAnimator: ObjectAnimator? = null
 
     private val clockTickRunnable = object : Runnable {
         override fun run() {
             if (!isClockTickerRunning) return
             updateClockAndDate()
+            refreshRestModeState(force = false)
             val delayMs = 1000L - (System.currentTimeMillis() % 1000L)
             clockHandler.postDelayed(this, if (delayMs < 50L) 1000L else delayMs)
         }
@@ -100,11 +106,22 @@ class MainActivity : AppCompatActivity() {
                     timeFormat.timeZone = tz
                     dateFormat.timeZone = tz
                     updateClockAndDate()
+                    UsageScheduleManager.scheduleNextAlarms(this@MainActivity, prefs)
+                    refreshRestModeState(force = true)
+                }
+
+                Intent.ACTION_TIME_CHANGED -> {
+                    updateClockAndDate()
+                    UsageScheduleManager.scheduleNextAlarms(this@MainActivity, prefs)
+                    refreshRestModeState(force = true)
                 }
 
                 Intent.ACTION_TIME_TICK,
-                Intent.ACTION_TIME_CHANGED,
-                Intent.ACTION_DATE_CHANGED -> updateClockAndDate()
+                Intent.ACTION_DATE_CHANGED,
+                UsageScheduleManager.ACTION_SCHEDULE_STATE_CHANGED -> {
+                    updateClockAndDate()
+                    refreshRestModeState(force = true)
+                }
 
                 Intent.ACTION_BATTERY_CHANGED -> updateBatteryStatus(intent)
 
@@ -131,6 +148,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         prefs = LauncherPrefs(this)
+        prefs.syncDirectBootMirror()
         repository = AppRepository(this, prefs)
 
         setupBackTrap()
@@ -140,10 +158,20 @@ class MainActivity : AppCompatActivity() {
         applyTheme()
         applyImmersiveMode()
         DeviceOwnerManager.syncPoliciesIfDeviceOwner(this, prefs)
+        UsageScheduleManager.scheduleNextAlarms(this, prefs)
         updateClockAndDate()
         updateWifiStatus()
         refreshBatteryOnce()
         loadApps()
+        refreshRestModeState(force = true)
+        handleScheduleLockIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        refreshRestModeState(force = true)
+        handleScheduleLockIntent(intent)
     }
 
     override fun onStart() {
@@ -167,20 +195,24 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         isActivityResumed = true
         isOpeningAdmin = false
+        FloatingHomeOverlay.hide(this)
         applyOrientationLock()
         applyGridColumnCount(resources.configuration)
         applyTheme()
         applyImmersiveMode()
         DeviceOwnerManager.syncPoliciesIfDeviceOwner(this, prefs)
+        UsageScheduleManager.scheduleNextAlarms(this, prefs)
         updateWifiStatus()
         refreshBatteryOnce()
         loadApps()
+        refreshRestModeState(force = true)
         ensureAdminPinSetup()
         syncLockTaskIfNeeded()
         startClockTicker()
         if (isBatteryCharging) {
             startBatteryChargingAnimation()
         }
+        handleScheduleLockIntent(intent)
     }
 
     override fun onPause() {
@@ -207,6 +239,65 @@ class MainActivity : AppCompatActivity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         applyGridColumnCount(newConfig)
+    }
+
+    private fun handleScheduleLockIntent(sourceIntent: Intent?) {
+        val shouldLockScreen =
+            sourceIntent?.getBooleanExtra(UsageScheduleManager.EXTRA_LOCK_SCREEN_NOW, false) ?: false
+        if (!shouldLockScreen) return
+
+        sourceIntent?.removeExtra(UsageScheduleManager.EXTRA_LOCK_SCREEN_NOW)
+        refreshRestModeState(force = true)
+
+        if (UsageScheduleManager.isCurrentlyLocked(prefs) &&
+            prefs.isScheduleLockScreenNow &&
+            DeviceOwnerManager.isDeviceOwner(this)
+        ) {
+            // Tunggu sekejap supaya Skrin Waktu Rehat sudah berada di hadapan sebelum padamkan skrin
+            clockHandler.postDelayed({
+                if (isFinishing || isDestroyed) return@postDelayed
+                val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+                val screenOn = pm?.isInteractive ?: true
+                if (screenOn && UsageScheduleManager.isCurrentlyLocked(prefs) && !AdminActivity.isAdminVisible) {
+                    DeviceOwnerManager.lockScreenNow(this)
+                }
+            }, 300L)
+        }
+    }
+
+    private fun refreshRestModeState(force: Boolean) {
+        val lockedNow = UsageScheduleManager.isCurrentlyLocked(prefs)
+        if (!force && lockedNow == isRestModeDisplayed) return
+        isRestModeDisplayed = lockedNow
+
+        if (lockedNow) {
+            FloatingHomeOverlay.hide(this)
+            val startFormatted = UsageScheduleManager.formatMinutes(prefs.scheduleStartMinutes)
+            binding.tvRestModeMessage.text = getString(R.string.rest_mode_message_fmt, startFormatted)
+            binding.layoutRestMode.visibility = View.VISIBLE
+            binding.rvApps.visibility = View.GONE
+            binding.tvEmptyState.visibility = View.GONE
+        } else {
+            binding.layoutRestMode.visibility = View.GONE
+            if (hasLoadedApps) {
+                updateAppListVisibility(adapter.itemCount > 0)
+            }
+        }
+    }
+
+    private fun updateAppListVisibility(hasApps: Boolean) {
+        if (isRestModeDisplayed) {
+            binding.rvApps.visibility = View.GONE
+            binding.tvEmptyState.visibility = View.GONE
+            return
+        }
+        if (hasApps) {
+            binding.tvEmptyState.visibility = View.GONE
+            binding.rvApps.visibility = View.VISIBLE
+        } else {
+            binding.tvEmptyState.visibility = View.VISIBLE
+            binding.rvApps.visibility = View.GONE
+        }
     }
 
     private fun startClockTicker() {
@@ -257,8 +348,16 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupGrid() {
         adapter = AppGridAdapter { app ->
+            if (UsageScheduleManager.isCurrentlyLocked(prefs)) {
+                refreshRestModeState(force = true)
+                return@AppGridAdapter
+            }
             val ok = repository.launchApp(app.packageName)
-            if (!ok) {
+            if (ok) {
+                if (prefs.isFloatingHomeEnabled && FloatingHomeOverlay.canDrawOverlays(this)) {
+                    FloatingHomeOverlay.show(this, prefs.isDarkTheme)
+                }
+            } else {
                 Toast.makeText(this, getString(R.string.err_open_app), Toast.LENGTH_SHORT).show()
             }
         }
@@ -317,6 +416,7 @@ class MainActivity : AppCompatActivity() {
             onSuccess = {
                 // Lepaskan Mod Lock Task sementara supaya Panel Admin boleh buka Settings, Wi-Fi & Pemasang APK
                 isOpeningAdmin = true
+                FloatingHomeOverlay.hide(this)
                 DeviceOwnerManager.stopLockTaskSafe(this)
                 startActivity(Intent(this, AdminActivity::class.java))
             }
@@ -348,34 +448,54 @@ class MainActivity : AppCompatActivity() {
 
         if (isDark) {
             val bg = ContextCompat.getColor(this, R.color.dark_bg)
+            val primary = ContextCompat.getColor(this, R.color.dark_text_primary)
+            val secondary = ContextCompat.getColor(this, R.color.dark_text_secondary)
+            val accent = ContextCompat.getColor(this, R.color.dark_accent)
+
             binding.rootContainer.setBackgroundColor(bg)
             window.statusBarColor = bg
             window.navigationBarColor = bg
             windowController.isAppearanceLightStatusBars = false
             windowController.isAppearanceLightNavigationBars = false
 
-            binding.tvClock.setTextColor(ContextCompat.getColor(this, R.color.dark_text_primary))
-            binding.tvDate.setTextColor(ContextCompat.getColor(this, R.color.dark_text_secondary))
-            binding.tvEmptyState.setTextColor(ContextCompat.getColor(this, R.color.dark_text_secondary))
+            binding.tvClock.setTextColor(primary)
+            binding.tvDate.setTextColor(secondary)
+            binding.tvEmptyState.setTextColor(secondary)
 
             binding.pillWifi.setBackgroundResource(R.drawable.bg_status_pill_dark)
             binding.pillBattery.setBackgroundResource(R.drawable.bg_status_pill_dark)
-            binding.tvWifiStatus.setTextColor(ContextCompat.getColor(this, R.color.dark_text_primary))
+            binding.tvWifiStatus.setTextColor(primary)
+
+            binding.cardRestMode.setBackgroundResource(R.drawable.bg_card_dark)
+            binding.ivRestModeIcon.setColorFilter(accent)
+            binding.tvRestModeTitle.setTextColor(primary)
+            binding.tvRestModeMessage.setTextColor(secondary)
+            binding.tvRestModeAdminHint.setTextColor(secondary)
         } else {
             val bg = ContextCompat.getColor(this, R.color.light_bg)
+            val primary = ContextCompat.getColor(this, R.color.light_text_primary)
+            val secondary = ContextCompat.getColor(this, R.color.light_text_secondary)
+            val accent = ContextCompat.getColor(this, R.color.light_accent)
+
             binding.rootContainer.setBackgroundColor(bg)
             window.statusBarColor = bg
             window.navigationBarColor = bg
             windowController.isAppearanceLightStatusBars = true
             windowController.isAppearanceLightNavigationBars = true
 
-            binding.tvClock.setTextColor(ContextCompat.getColor(this, R.color.light_text_primary))
-            binding.tvDate.setTextColor(ContextCompat.getColor(this, R.color.light_text_secondary))
-            binding.tvEmptyState.setTextColor(ContextCompat.getColor(this, R.color.light_text_secondary))
+            binding.tvClock.setTextColor(primary)
+            binding.tvDate.setTextColor(secondary)
+            binding.tvEmptyState.setTextColor(secondary)
 
             binding.pillWifi.setBackgroundResource(R.drawable.bg_status_pill_light)
             binding.pillBattery.setBackgroundResource(R.drawable.bg_status_pill_light)
-            binding.tvWifiStatus.setTextColor(ContextCompat.getColor(this, R.color.light_text_primary))
+            binding.tvWifiStatus.setTextColor(primary)
+
+            binding.cardRestMode.setBackgroundResource(R.drawable.bg_card_light)
+            binding.ivRestModeIcon.setColorFilter(accent)
+            binding.tvRestModeTitle.setTextColor(primary)
+            binding.tvRestModeMessage.setTextColor(secondary)
+            binding.tvRestModeAdminHint.setTextColor(secondary)
         }
 
         adapter.updateTheme(isDark)
@@ -385,13 +505,8 @@ class MainActivity : AppCompatActivity() {
         val apps = repository.loadAllowedApps()
         val spanCount = calculateSpanCount(resources.configuration)
         adapter.submitList(apps, prefs.isDarkTheme, spanCount)
-        if (apps.isEmpty()) {
-            binding.tvEmptyState.visibility = View.VISIBLE
-            binding.rvApps.visibility = View.GONE
-        } else {
-            binding.tvEmptyState.visibility = View.GONE
-            binding.rvApps.visibility = View.VISIBLE
-        }
+        hasLoadedApps = true
+        updateAppListVisibility(apps.isNotEmpty())
     }
 
     private fun updateClockAndDate() {
@@ -540,6 +655,7 @@ class MainActivity : AppCompatActivity() {
             addAction(Intent.ACTION_POWER_CONNECTED)
             addAction(Intent.ACTION_POWER_DISCONNECTED)
             addAction(WifiManager.NETWORK_STATE_CHANGED_ACTION)
+            addAction(UsageScheduleManager.ACTION_SCHEDULE_STATE_CHANGED)
         }
         ContextCompat.registerReceiver(
             this,

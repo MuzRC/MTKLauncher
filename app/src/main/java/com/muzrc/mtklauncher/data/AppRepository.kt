@@ -12,16 +12,15 @@ class AppRepository(
 
     fun loadAllowedApps(): List<AppItem> {
         val whitelist = prefs.getWhitelistedPackages()
-        return queryLaunchableApps().filter { item ->
-            item.packageName in whitelist
-        }
+        if (whitelist.isEmpty()) return emptyList()
+        return queryLaunchableApps(filterPackages = whitelist)
     }
 
     fun loadAllLaunchableApps(): List<AppItem> {
-        return queryLaunchableApps()
+        return queryLaunchableApps(filterPackages = null)
     }
 
-    private fun queryLaunchableApps(): List<AppItem> {
+    private fun queryLaunchableApps(filterPackages: Set<String>?): List<AppItem> {
         val pm = context.packageManager
         val selfPkg = context.packageName
 
@@ -35,7 +34,10 @@ class AppRepository(
 
         for (info in resolved) {
             val pkg = info.activityInfo?.packageName ?: continue
-            if (pkg == selfPkg || !seen.add(pkg)) continue
+            if (pkg == selfPkg) continue
+            // Tapis pakej whitelist dahulu sebelum memuatkan label & ikon bagi menjimatkan RAM MT6750
+            if (filterPackages != null && pkg !in filterPackages) continue
+            if (!seen.add(pkg)) continue
 
             val label = info.loadLabel(pm)?.toString()?.trim().orEmpty().ifEmpty { pkg }
             val icon = info.loadIcon(pm)

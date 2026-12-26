@@ -1,10 +1,12 @@
 package com.muzrc.mtklauncher
 
 import android.Manifest
+import android.app.TimePickerDialog
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -24,7 +26,9 @@ import com.muzrc.mtklauncher.data.AppRepository
 import com.muzrc.mtklauncher.data.LauncherPrefs
 import com.muzrc.mtklauncher.databinding.ActivityAdminBinding
 import com.muzrc.mtklauncher.security.DeviceOwnerManager
+import com.muzrc.mtklauncher.security.UsageScheduleManager
 import com.muzrc.mtklauncher.ui.AdminAppListAdapter
+import com.muzrc.mtklauncher.ui.FloatingHomeOverlay
 import com.muzrc.mtklauncher.ui.PinGateDialog
 import com.muzrc.mtklauncher.updater.ApkDownloadService
 import com.muzrc.mtklauncher.updater.ApkInstaller
@@ -49,7 +53,9 @@ class AdminActivity : AppCompatActivity() {
     private var availableUpdate: UpdateInfo? = null
     private var pendingDownloadAfterNotifPerm: UpdateInfo? = null
     private var waitingInstallPermissionApk: SavedApkInfo? = null
+    private var waitingOverlayPermission = false
     private var isUpdatingDeviceOwnerSwitches = false
+    private var isUpdatingControlSwitches = false
 
     private val downloadStateListener: (DownloadState) -> Unit = { state ->
         renderDownloadState(state)
@@ -61,10 +67,12 @@ class AdminActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         prefs = LauncherPrefs(this)
+        prefs.syncDirectBootMirror()
         repository = AppRepository(this, prefs)
         updateManager = UpdateManager(this, prefs)
 
-        // Pastikan Mod Lock Task dilepaskan semasa berada dalam Panel Admin
+        // Pastikan Mod Lock Task & butang terapung dilepaskan semasa berada dalam Panel Admin
+        FloatingHomeOverlay.hide(this)
         DeviceOwnerManager.stopLockTaskSafe(this)
 
         applyOrientationSetting()
@@ -76,6 +84,7 @@ class AdminActivity : AppCompatActivity() {
         applyTheme()
         refreshSavedApkState()
         refreshDeviceOwnerUi()
+        refreshFloatingAndScheduleUi()
     }
 
     override fun onStart() {
@@ -85,9 +94,32 @@ class AdminActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        isAdminVisible = true
+        FloatingHomeOverlay.hide(this)
         DeviceOwnerManager.stopLockTaskSafe(this)
+
+        if (waitingOverlayPermission) {
+            waitingOverlayPermission = false
+            if (FloatingHomeOverlay.canDrawOverlays(this)) {
+                prefs.isFloatingHomeEnabled = true
+                Toast.makeText(
+                    this,
+                    getString(R.string.floating_home_enabled_toast),
+                    Toast.LENGTH_SHORT
+                ).show()
+            } else {
+                prefs.isFloatingHomeEnabled = false
+                Toast.makeText(
+                    this,
+                    getString(R.string.floating_home_perm_denied),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+
         refreshSavedApkState()
         refreshDeviceOwnerUi()
+        refreshFloatingAndScheduleUi()
 
         val waiting = waitingInstallPermissionApk
         if (waiting != null && ApkInstaller.canRequestPackageInstalls(this)) {
@@ -106,12 +138,18 @@ class AdminActivity : AppCompatActivity() {
         }
     }
 
+    override fun onPause() {
+        isAdminVisible = false
+        super.onPause()
+    }
+
     override fun onStop() {
         super.onStop()
         ApkDownloadService.removeListener(downloadStateListener)
     }
 
     override fun onDestroy() {
+        isAdminVisible = false
         updateManager.shutdown()
         super.onDestroy()
     }
@@ -252,6 +290,7 @@ class AdminActivity : AppCompatActivity() {
             .setPositiveButton(R.string.do_release_confirm_btn) { _, _ ->
                 val released = DeviceOwnerManager.releaseDeviceOwner(this, prefs)
                 refreshDeviceOwnerUi()
+                refreshFloatingAndScheduleUi()
                 val msg = if (released) {
                     R.string.do_release_success
                 } else {
@@ -570,6 +609,7 @@ class AdminActivity : AppCompatActivity() {
             openSystemIntent(Intent(Settings.ACTION_SETTINGS))
         }
         binding.btnSwitchHome.setOnClickListener {
+            FloatingHomeOverlay.hide(this)
             DeviceOwnerManager.stopLockTaskSafe(this)
             // Jika Kunci Pelancar Kekal aktif, lepaskan dulu supaya bapa boleh tukar ke Launcher3
             if (DeviceOwnerManager.isDeviceOwner(this) && prefs.isPersistentHomeLocked) {
@@ -601,6 +641,86 @@ class AdminActivity : AppCompatActivity() {
             prefs.isImmersiveMode = isChecked
         }
 
+        binding.switchFloatingHome.setOnCheckedChangeListener { _, isChecked ->
+            if (isUpdatingControlSwitches) return@setOnCheckedChangeListener
+            if (isChecked) {
+                if (FloatingHomeOverlay.canDrawOverlays(this)) {
+                    prefs.isFloatingHomeEnabled = true
+                    Toast.makeText(
+                        this,
+                        getString(R.string.floating_home_enabled_toast),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    waitingOverlayPermission = true
+                    refreshFloatingAndScheduleUi()
+                    Toast.makeText(
+                        this,
+                        getString(R.string.floating_home_need_perm),
+                        Toast.LENGTH_LONG
+                    ).show()
+                    val overlayIntent = Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:$packageName")
+                    )
+                    if (!openSystemIntent(overlayIntent, showError = false)) {
+                        openSystemIntent(Intent(Settings.ACTION_SETTINGS))
+                    }
+                }
+            } else {
+                prefs.isFloatingHomeEnabled = false
+                FloatingHomeOverlay.hide(this)
+                Toast.makeText(
+                    this,
+                    getString(R.string.floating_home_disabled_toast),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+
+        binding.switchUsageSchedule.setOnCheckedChangeListener { _, isChecked ->
+            if (isUpdatingControlSwitches) return@setOnCheckedChangeListener
+            prefs.isScheduleEnabled = isChecked
+            if (isChecked) {
+                UsageScheduleManager.scheduleNextAlarms(this, prefs)
+                Toast.makeText(
+                    this,
+                    getString(
+                        R.string.schedule_enabled_toast,
+                        UsageScheduleManager.formatMinutes(prefs.scheduleStartMinutes),
+                        UsageScheduleManager.formatMinutes(prefs.scheduleLockMinutes)
+                    ),
+                    Toast.LENGTH_SHORT
+                ).show()
+            } else {
+                UsageScheduleManager.cancelAlarms(this)
+                Toast.makeText(
+                    this,
+                    getString(R.string.schedule_disabled_toast),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+            refreshFloatingAndScheduleUi()
+        }
+
+        binding.btnScheduleStartTime.setOnClickListener {
+            showScheduleTimePicker(isStartTime = true)
+        }
+
+        binding.btnScheduleLockTime.setOnClickListener {
+            showScheduleTimePicker(isStartTime = false)
+        }
+
+        binding.switchScheduleLockScreen.setOnCheckedChangeListener { _, isChecked ->
+            if (isUpdatingControlSwitches) return@setOnCheckedChangeListener
+            if (!DeviceOwnerManager.isDeviceOwner(this)) {
+                refreshFloatingAndScheduleUi()
+                Toast.makeText(this, getString(R.string.do_err_not_active), Toast.LENGTH_SHORT).show()
+                return@setOnCheckedChangeListener
+            }
+            prefs.isScheduleLockScreenNow = isChecked
+        }
+
         binding.btnOrientAuto.setOnClickListener { selectOrientation(LauncherPrefs.ORIENTATION_AUTO) }
         binding.btnOrientLandscape.setOnClickListener { selectOrientation(LauncherPrefs.ORIENTATION_LANDSCAPE) }
         binding.btnOrientPortrait.setOnClickListener { selectOrientation(LauncherPrefs.ORIENTATION_PORTRAIT) }
@@ -629,6 +749,80 @@ class AdminActivity : AppCompatActivity() {
         binding.btnCloseTop.setOnClickListener {
             finish()
         }
+    }
+
+    private fun showScheduleTimePicker(isStartTime: Boolean) {
+        val currentMinutes = if (isStartTime) {
+            prefs.scheduleStartMinutes
+        } else {
+            prefs.scheduleLockMinutes
+        }
+        val initHour = currentMinutes / 60
+        val initMinute = currentMinutes % 60
+
+        TimePickerDialog(
+            this,
+            { _, hourOfDay, minute ->
+                val newMinutes = hourOfDay * 60 + minute
+                val otherMinutes = if (isStartTime) {
+                    prefs.scheduleLockMinutes
+                } else {
+                    prefs.scheduleStartMinutes
+                }
+                if (newMinutes == otherMinutes) {
+                    Toast.makeText(
+                        this,
+                        getString(R.string.schedule_err_same_time),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    return@TimePickerDialog
+                }
+
+                if (isStartTime) {
+                    prefs.scheduleStartMinutes = newMinutes
+                } else {
+                    prefs.scheduleLockMinutes = newMinutes
+                }
+
+                if (prefs.isScheduleEnabled) {
+                    UsageScheduleManager.scheduleNextAlarms(this, prefs)
+                }
+                refreshFloatingAndScheduleUi()
+            },
+            initHour,
+            initMinute,
+            true
+        ).show()
+    }
+
+    private fun refreshFloatingAndScheduleUi() {
+        isUpdatingControlSwitches = true
+
+        val overlayGranted = FloatingHomeOverlay.canDrawOverlays(this)
+        if (prefs.isFloatingHomeEnabled && !overlayGranted) {
+            prefs.isFloatingHomeEnabled = false
+        }
+        binding.switchFloatingHome.isChecked = prefs.isFloatingHomeEnabled && overlayGranted
+
+        val scheduleEnabled = prefs.isScheduleEnabled
+        val startStr = UsageScheduleManager.formatMinutes(prefs.scheduleStartMinutes)
+        val lockStr = UsageScheduleManager.formatMinutes(prefs.scheduleLockMinutes)
+        val isOwner = DeviceOwnerManager.isDeviceOwner(this)
+
+        binding.switchUsageSchedule.isChecked = scheduleEnabled
+        binding.tvScheduleDesc.text = if (scheduleEnabled) {
+            getString(R.string.admin_schedule_active_desc, startStr, lockStr)
+        } else {
+            getString(R.string.admin_schedule_desc)
+        }
+        binding.btnScheduleStartTime.text = getString(R.string.admin_schedule_btn_start_fmt, startStr)
+        binding.btnScheduleLockTime.text = getString(R.string.admin_schedule_btn_lock_fmt, lockStr)
+
+        binding.scheduleControlsBox.alpha = if (scheduleEnabled) 1.0f else 0.65f
+        binding.switchScheduleLockScreen.isEnabled = isOwner
+        binding.switchScheduleLockScreen.isChecked = isOwner && prefs.isScheduleLockScreenNow
+
+        isUpdatingControlSwitches = false
     }
 
     private fun selectOrientation(mode: Int) {
@@ -733,6 +927,8 @@ class AdminActivity : AppCompatActivity() {
             binding.cardThemeRow,
             binding.cardOrientationRow,
             binding.cardGridColumnsRow,
+            binding.cardFloatingHomeRow,
+            binding.cardUsageScheduleRow,
             binding.cardImmersiveRow
         ).forEach { card ->
             card.setBackgroundResource(cardBg)
@@ -741,13 +937,24 @@ class AdminActivity : AppCompatActivity() {
             binding.tvThemeLabel,
             binding.tvOrientationLabel,
             binding.tvGridColumnsLabel,
+            binding.tvFloatingHomeLabel,
+            binding.tvScheduleLabel,
+            binding.tvScheduleLockScreenLabel,
             binding.tvImmersiveLabel
         ).forEach { it.setTextColor(primaryText) }
         listOf(
             binding.tvThemeDesc,
             binding.tvGridColumnsDesc,
+            binding.tvFloatingHomeDesc,
+            binding.tvScheduleDesc,
+            binding.tvScheduleLockScreenDesc,
             binding.tvImmersiveDesc
         ).forEach { it.setTextColor(secondaryText) }
+
+        listOf(binding.btnScheduleStartTime, binding.btnScheduleLockTime).forEach { btn ->
+            btn.setBackgroundResource(secondaryBtnBg)
+            btn.setTextColor(primaryText)
+        }
 
         binding.btnChangePin.setBackgroundResource(secondaryBtnBg)
         binding.btnChangePin.setTextColor(primaryText)
@@ -819,5 +1026,9 @@ class AdminActivity : AppCompatActivity() {
 
     companion object {
         private const val REQ_POST_NOTIFICATIONS = 401
+
+        @Volatile
+        var isAdminVisible: Boolean = false
+            private set
     }
 }

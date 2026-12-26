@@ -7,8 +7,12 @@ import com.muzrc.mtklauncher.security.PinSecurity
 
 class LauncherPrefs(context: Context) {
 
+    private val appContext: Context = context.applicationContext
+
     private val prefs: SharedPreferences =
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    private val dpPrefs: SharedPreferences? = getDeviceProtectedPrefs(appContext)
 
     var isDarkTheme: Boolean
         get() = prefs.getBoolean(KEY_DARK_THEME, true)
@@ -32,17 +36,82 @@ class LauncherPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_IMMERSIVE_MODE, false)
         set(value) = prefs.edit().putBoolean(KEY_IMMERSIVE_MODE, value).apply()
 
+    var isFloatingHomeEnabled: Boolean
+        get() = prefs.getBoolean(KEY_FLOATING_HOME_ENABLED, false)
+        set(value) = prefs.edit().putBoolean(KEY_FLOATING_HOME_ENABLED, value).apply()
+
+    var floatingHomeSideRight: Boolean
+        get() = prefs.getBoolean(KEY_FLOATING_HOME_SIDE_RIGHT, true)
+        set(value) = prefs.edit().putBoolean(KEY_FLOATING_HOME_SIDE_RIGHT, value).apply()
+
+    var floatingHomeYRatio: Float
+        get() = prefs.getFloat(KEY_FLOATING_HOME_Y_RATIO, 0.14f).coerceIn(0.04f, 0.85f)
+        set(value) = prefs.edit().putFloat(KEY_FLOATING_HOME_Y_RATIO, value.coerceIn(0.04f, 0.85f)).apply()
+
     var isStatusBarLocked: Boolean
         get() = prefs.getBoolean(KEY_STATUS_BAR_LOCKED, false)
-        set(value) = prefs.edit().putBoolean(KEY_STATUS_BAR_LOCKED, value).apply()
+        set(value) {
+            prefs.edit().putBoolean(KEY_STATUS_BAR_LOCKED, value).apply()
+            dpPrefs?.edit()?.putBoolean(KEY_STATUS_BAR_LOCKED, value)?.apply()
+        }
 
     var isPersistentHomeLocked: Boolean
         get() = prefs.getBoolean(KEY_PERSISTENT_HOME_LOCKED, false)
-        set(value) = prefs.edit().putBoolean(KEY_PERSISTENT_HOME_LOCKED, value).apply()
+        set(value) {
+            prefs.edit().putBoolean(KEY_PERSISTENT_HOME_LOCKED, value).apply()
+            dpPrefs?.edit()?.putBoolean(KEY_PERSISTENT_HOME_LOCKED, value)?.apply()
+        }
 
     var isRecentItemsLocked: Boolean
         get() = prefs.getBoolean(KEY_RECENT_ITEMS_LOCKED, false)
-        set(value) = prefs.edit().putBoolean(KEY_RECENT_ITEMS_LOCKED, value).apply()
+        set(value) {
+            prefs.edit().putBoolean(KEY_RECENT_ITEMS_LOCKED, value).apply()
+            dpPrefs?.edit()?.putBoolean(KEY_RECENT_ITEMS_LOCKED, value)?.apply()
+        }
+
+    var isScheduleEnabled: Boolean
+        get() = prefs.getBoolean(KEY_SCHEDULE_ENABLED, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_SCHEDULE_ENABLED, value).apply()
+            dpPrefs?.edit()?.putBoolean(KEY_SCHEDULE_ENABLED, value)?.apply()
+        }
+
+    var scheduleStartMinutes: Int
+        get() = prefs.getInt(KEY_SCHEDULE_START_MINUTES, DEFAULT_SCHEDULE_START_MINUTES)
+            .coerceIn(0, 1439)
+        set(value) {
+            val clamped = value.coerceIn(0, 1439)
+            prefs.edit().putInt(KEY_SCHEDULE_START_MINUTES, clamped).apply()
+            dpPrefs?.edit()?.putInt(KEY_SCHEDULE_START_MINUTES, clamped)?.apply()
+        }
+
+    var scheduleLockMinutes: Int
+        get() = prefs.getInt(KEY_SCHEDULE_LOCK_MINUTES, DEFAULT_SCHEDULE_LOCK_MINUTES)
+            .coerceIn(0, 1439)
+        set(value) {
+            val clamped = value.coerceIn(0, 1439)
+            prefs.edit().putInt(KEY_SCHEDULE_LOCK_MINUTES, clamped).apply()
+            dpPrefs?.edit()?.putInt(KEY_SCHEDULE_LOCK_MINUTES, clamped)?.apply()
+        }
+
+    var isScheduleLockScreenNow: Boolean
+        get() = prefs.getBoolean(KEY_SCHEDULE_LOCK_SCREEN_NOW, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_SCHEDULE_LOCK_SCREEN_NOW, value).apply()
+            dpPrefs?.edit()?.putBoolean(KEY_SCHEDULE_LOCK_SCREEN_NOW, value)?.apply()
+        }
+
+    fun syncDirectBootMirror() {
+        dpPrefs?.edit()
+            ?.putBoolean(KEY_STATUS_BAR_LOCKED, isStatusBarLocked)
+            ?.putBoolean(KEY_PERSISTENT_HOME_LOCKED, isPersistentHomeLocked)
+            ?.putBoolean(KEY_RECENT_ITEMS_LOCKED, isRecentItemsLocked)
+            ?.putBoolean(KEY_SCHEDULE_ENABLED, isScheduleEnabled)
+            ?.putInt(KEY_SCHEDULE_START_MINUTES, scheduleStartMinutes)
+            ?.putInt(KEY_SCHEDULE_LOCK_MINUTES, scheduleLockMinutes)
+            ?.putBoolean(KEY_SCHEDULE_LOCK_SCREEN_NOW, isScheduleLockScreenNow)
+            ?.apply()
+    }
 
     val savedApkPath: String?
         get() = prefs.getString(KEY_SAVED_APK_PATH, null)
@@ -154,13 +223,25 @@ class LauncherPrefs(context: Context) {
 
     companion object {
         private const val PREFS_NAME = "mtk_launcher_prefs"
+        private const val DP_PREFS_NAME = "mtk_launcher_direct_boot_prefs"
+
         private const val KEY_DARK_THEME = "is_dark_theme"
         private const val KEY_ORIENTATION_MODE = "orientation_mode"
         private const val KEY_GRID_COLUMN_MODE = "grid_column_mode"
         private const val KEY_IMMERSIVE_MODE = "is_immersive_mode"
+        private const val KEY_FLOATING_HOME_ENABLED = "floating_home_enabled"
+        private const val KEY_FLOATING_HOME_SIDE_RIGHT = "floating_home_side_right"
+        private const val KEY_FLOATING_HOME_Y_RATIO = "floating_home_y_ratio"
+
         private const val KEY_STATUS_BAR_LOCKED = "device_owner_status_bar_locked"
         private const val KEY_PERSISTENT_HOME_LOCKED = "device_owner_persistent_home_locked"
         private const val KEY_RECENT_ITEMS_LOCKED = "device_owner_recent_items_locked"
+
+        private const val KEY_SCHEDULE_ENABLED = "usage_schedule_enabled"
+        private const val KEY_SCHEDULE_START_MINUTES = "usage_schedule_start_minutes"
+        private const val KEY_SCHEDULE_LOCK_MINUTES = "usage_schedule_lock_minutes"
+        private const val KEY_SCHEDULE_LOCK_SCREEN_NOW = "usage_schedule_lock_screen_now"
+
         private const val KEY_WHITELIST = "whitelisted_packages"
         private const val KEY_PIN_HASH = "admin_pin_hash"
         private const val KEY_PIN_SALT = "admin_pin_salt"
@@ -179,6 +260,9 @@ class LauncherPrefs(context: Context) {
         const val MIN_GRID_COLUMNS = 2
         const val MAX_GRID_COLUMNS = 6
 
+        const val DEFAULT_SCHEDULE_START_MINUTES = 8 * 60   // 08:00
+        const val DEFAULT_SCHEDULE_LOCK_MINUTES = 21 * 60   // 21:00
+
         const val MAX_FAILED_ATTEMPTS = 5
         const val LOCKOUT_DURATION_MS = 30_000L
 
@@ -191,5 +275,25 @@ class LauncherPrefs(context: Context) {
             "com.muz.omnikit",
             "com.openai.chatgpt"
         )
+
+        private fun getDeviceProtectedPrefs(context: Context): SharedPreferences? {
+            return try {
+                context.applicationContext
+                    .createDeviceProtectedStorageContext()
+                    .getSharedPreferences(DP_PREFS_NAME, Context.MODE_PRIVATE)
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+        fun isStatusBarLockedDirectBoot(context: Context): Boolean {
+            return getDeviceProtectedPrefs(context)
+                ?.getBoolean(KEY_STATUS_BAR_LOCKED, false) ?: false
+        }
+
+        fun isPersistentHomeLockedDirectBoot(context: Context): Boolean {
+            return getDeviceProtectedPrefs(context)
+                ?.getBoolean(KEY_PERSISTENT_HOME_LOCKED, false) ?: false
+        }
     }
 }

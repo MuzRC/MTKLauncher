@@ -10,10 +10,12 @@
 # Kekalkan BuildConfig (semakan versi In-App Updater & paparan Panel Admin)
 -keep class com.muzrc.mtklauncher.BuildConfig { *; }
 
-# Kekalkan komponen Android Manifest kritikal (Launcher, Admin, Device Owner, Updater Service)
+# Kekalkan komponen Android Manifest kritikal (Launcher, Admin, Device Owner, Direct Boot, Jadual, Updater)
 -keep public class com.muzrc.mtklauncher.MainActivity { *; }
 -keep public class com.muzrc.mtklauncher.AdminActivity { *; }
 -keep public class com.muzrc.mtklauncher.security.MtkDeviceAdminReceiver { *; }
+-keep public class com.muzrc.mtklauncher.security.BootPolicyReceiver { *; }
+-keep public class com.muzrc.mtklauncher.security.ScheduleAlarmReceiver { *; }
 -keep public class com.muzrc.mtklauncher.updater.ApkDownloadService { *; }
 
 # Kekalkan kelas ViewBinding yang dijana automatik

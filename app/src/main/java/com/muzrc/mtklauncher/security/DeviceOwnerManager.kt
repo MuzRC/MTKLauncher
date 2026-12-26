@@ -10,6 +10,7 @@ import android.content.IntentFilter
 import android.os.Build
 import com.muzrc.mtklauncher.MainActivity
 import com.muzrc.mtklauncher.data.LauncherPrefs
+import com.muzrc.mtklauncher.ui.FloatingHomeOverlay
 
 object DeviceOwnerManager {
 
@@ -31,11 +32,26 @@ object DeviceOwnerManager {
 
     fun setStatusBarLocked(context: Context, locked: Boolean): Boolean {
         if (!isDeviceOwner(context)) return false
-        return try {
-            getDpm(context).setStatusBarDisabled(getAdminComponent(context), locked)
+        val dpm = getDpm(context)
+        val admin = getAdminComponent(context)
+        val ok = try {
+            dpm.setStatusBarDisabled(admin, locked)
         } catch (_: Exception) {
             false
         }
+        // Kunci juga ciri skrin kunci (kekal merentasi restart) bagi menutup celah sebelum buka PIN
+        try {
+            dpm.setKeyguardDisabledFeatures(
+                admin,
+                if (locked) {
+                    DevicePolicyManager.KEYGUARD_DISABLE_FEATURES_ALL
+                } else {
+                    DevicePolicyManager.KEYGUARD_DISABLE_FEATURES_NONE
+                }
+            )
+        } catch (_: Exception) {
+        }
+        return ok
     }
 
     fun setPersistentHomeLocked(context: Context, locked: Boolean): Boolean {
@@ -53,6 +69,16 @@ object DeviceOwnerManager {
             } else {
                 dpm.clearPackagePersistentPreferredActivities(admin, context.packageName)
             }
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun lockScreenNow(context: Context): Boolean {
+        if (!isDeviceOwner(context)) return false
+        return try {
+            getDpm(context).lockNow()
             true
         } catch (_: Exception) {
             false
@@ -156,12 +182,25 @@ object DeviceOwnerManager {
         syncLockTaskPackages(context, prefs)
     }
 
+    fun syncDirectBootPolicies(context: Context) {
+        if (!isDeviceOwner(context)) return
+        if (LauncherPrefs.isStatusBarLockedDirectBoot(context)) {
+            setStatusBarLocked(context, true)
+        }
+        if (LauncherPrefs.isPersistentHomeLockedDirectBoot(context)) {
+            setPersistentHomeLocked(context, true)
+        }
+    }
+
     @Suppress("DEPRECATION")
     fun releaseDeviceOwner(context: Context, prefs: LauncherPrefs): Boolean {
         if (!isDeviceOwner(context)) return false
         return try {
             val dpm = getDpm(context)
             val admin = getAdminComponent(context)
+
+            FloatingHomeOverlay.hide(context)
+            UsageScheduleManager.cancelAlarms(context)
 
             // Hentikan Mod Lock Task dahulu sebelum melepaskan polisi dan status Device Owner
             if (context is Activity) {
@@ -176,6 +215,13 @@ object DeviceOwnerManager {
             }
             try {
                 dpm.setStatusBarDisabled(admin, false)
+            } catch (_: Exception) {
+            }
+            try {
+                dpm.setKeyguardDisabledFeatures(
+                    admin,
+                    DevicePolicyManager.KEYGUARD_DISABLE_FEATURES_NONE
+                )
             } catch (_: Exception) {
             }
             try {
