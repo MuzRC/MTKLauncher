@@ -870,6 +870,20 @@ class AdminActivity : AppCompatActivity() {
             prefs.isImmersiveMode = isChecked
         }
 
+        binding.switchAutoClearRam.isChecked = prefs.isAutoClearRamEnabled
+        binding.switchAutoClearRam.setOnCheckedChangeListener { _, isChecked ->
+            prefs.isAutoClearRamEnabled = isChecked
+            if (!isChecked) {
+                prefs.lastLaunchedAppPackage = null
+            }
+            val msg = if (isChecked) {
+                R.string.auto_clear_ram_enabled_toast
+            } else {
+                R.string.auto_clear_ram_disabled_toast
+            }
+            Toast.makeText(this, getString(msg), Toast.LENGTH_SHORT).show()
+        }
+
         binding.switchFloatingHome.setOnCheckedChangeListener { _, isChecked ->
             if (isUpdatingControlSwitches) return@setOnCheckedChangeListener
             if (isChecked) {
@@ -1354,7 +1368,8 @@ class AdminActivity : AppCompatActivity() {
             binding.cardGridColumnsRow,
             binding.cardFloatingHomeRow,
             binding.cardUsageScheduleRow,
-            binding.cardImmersiveRow
+            binding.cardImmersiveRow,
+            binding.cardAutoClearRamRow
         ).forEach { card ->
             card.setBackgroundResource(cardBg)
         }
@@ -1367,7 +1382,8 @@ class AdminActivity : AppCompatActivity() {
             binding.tvScheduleLockScreenLabel,
             binding.tvEyeBreakLabel,
             binding.tvEyeBreakSoundLabel,
-            binding.tvImmersiveLabel
+            binding.tvImmersiveLabel,
+            binding.tvAutoClearRamLabel
         ).forEach { it.setTextColor(primaryText) }
         listOf(
             binding.tvThemeDesc,
@@ -1379,7 +1395,8 @@ class AdminActivity : AppCompatActivity() {
             binding.tvEyeBreakDesc,
             binding.tvEyeBreakSoundDesc,
             binding.tvEyeBreakMsgLabel,
-            binding.tvImmersiveDesc
+            binding.tvImmersiveDesc,
+            binding.tvAutoClearRamDesc
         ).forEach { it.setTextColor(secondaryText) }
 
         binding.dividerEyeBreak.setBackgroundColor(strokeColor)

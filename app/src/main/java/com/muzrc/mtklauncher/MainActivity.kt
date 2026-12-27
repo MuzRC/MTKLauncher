@@ -1,6 +1,7 @@
 package com.muzrc.mtklauncher
 
 import android.animation.ObjectAnimator
+import android.app.ActivityManager
 import android.animation.ValueAnimator
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -76,6 +77,7 @@ class MainActivity : AppCompatActivity() {
     private var appLimitTickCounter = 0
     private var lastBlockedPackages: Set<String> = emptySet()
     private var batteryPulseAnimator: ObjectAnimator? = null
+    private var pendingClearRamRunnable: Runnable? = null
 
     private val clockTickRunnable = object : Runnable {
         override fun run() {
@@ -277,6 +279,7 @@ class MainActivity : AppCompatActivity() {
         isOpeningAdmin = false
         FloatingHomeOverlay.hide(this)
         AppLimitManager.onReturnedToLauncher(this, prefs)
+        scheduleClearLastAppRamIfNeeded()
         applyOrientationLock()
         applyGridColumnCount(resources.configuration)
         applyTheme()
@@ -299,12 +302,14 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPause() {
         isActivityResumed = false
+        cancelPendingRamClear()
         stopClockTicker()
         stopBatteryChargingAnimation()
         super.onPause()
     }
 
     override fun onDestroy() {
+        cancelPendingRamClear()
         stopClockTicker()
         stopBatteryChargingAnimation()
         unregisterScreenAndLimitReceiver()
@@ -624,8 +629,23 @@ class MainActivity : AppCompatActivity() {
                 AppLimitManager.syncAllLimitsAndAlarms(this, prefs)
             }
 
+            cancelPendingRamClear()
+            val prevLaunchedPkg = prefs.lastLaunchedAppPackage
+            if (prefs.isAutoClearRamEnabled &&
+                !prevLaunchedPkg.isNullOrBlank() &&
+                prevLaunchedPkg != app.packageName
+            ) {
+                killBackgroundProcessSafe(prevLaunchedPkg)
+                prefs.lastLaunchedAppPackage = null
+            }
+
             val ok = repository.launchApp(app.packageName)
             if (ok) {
+                if (prefs.isAutoClearRamEnabled) {
+                    prefs.lastLaunchedAppPackage = app.packageName
+                } else {
+                    prefs.lastLaunchedAppPackage = null
+                }
                 AppLimitManager.onAppLaunched(this, prefs, app.packageName)
                 if (prefs.isFloatingHomeEnabled && FloatingHomeOverlay.canDrawOverlays(this)) {
                     FloatingHomeOverlay.show(this, prefs.isDarkTheme)
@@ -1003,8 +1023,60 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun scheduleClearLastAppRamIfNeeded() {
+        cancelPendingRamClear()
+        val pkg = prefs.lastLaunchedAppPackage ?: return
+        if (!prefs.isAutoClearRamEnabled) {
+            prefs.lastLaunchedAppPackage = null
+            return
+        }
+        val task = Runnable {
+            pendingClearRamRunnable = null
+            if (!isActivityResumed || isOpeningAdmin || isFinishing || isDestroyed) return@Runnable
+            if (!prefs.isAutoClearRamEnabled) {
+                prefs.lastLaunchedAppPackage = null
+                return@Runnable
+            }
+            if (prefs.lastLaunchedAppPackage == pkg) {
+                prefs.lastLaunchedAppPackage = null
+                killBackgroundProcessSafe(pkg)
+            }
+        }
+        pendingClearRamRunnable = task
+        clockHandler.postDelayed(task, AUTO_CLEAR_RAM_DELAY_MS)
+    }
+
+    private fun cancelPendingRamClear() {
+        pendingClearRamRunnable?.let { clockHandler.removeCallbacks(it) }
+        pendingClearRamRunnable = null
+    }
+
+    private fun killBackgroundProcessSafe(targetPackage: String) {
+        val pkg = targetPackage.trim()
+        if (pkg.isEmpty() || pkg == packageName || pkg in PROTECTED_SYSTEM_PACKAGES) return
+        try {
+            val am = applicationContext.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+                ?: return
+            am.killBackgroundProcesses(pkg)
+        } catch (_: Exception) {
+        }
+    }
+
     companion object {
         private const val ADMIN_TAP_REQUIRED = 5
         private const val ADMIN_TAP_WINDOW_MS = 3000L
+        private const val AUTO_CLEAR_RAM_DELAY_MS = 1200L
+
+        private val PROTECTED_SYSTEM_PACKAGES = setOf(
+            "android",
+            "com.android.systemui",
+            "com.google.android.gms",
+            "com.google.android.gsf",
+            "com.google.android.gsf.login",
+            "com.android.vending",
+            "com.android.chrome",
+            "com.android.webview",
+            "com.google.android.webview"
+        )
     }
 }

@@ -199,6 +199,10 @@
 
     <string name="admin_immersive_title">Mod Imersif (Sembunyi Bar Status)</string>
     <string name="admin_immersive_desc">Sorok bar atas sistem di Skrin Utama Budak</string>
+    <string name="admin_auto_clear_ram_title">Auto Bersih RAM Lepas Tutup App</string>
+    <string name="admin_auto_clear_ram_desc">Kosongkan proses latar aplikasi budak secara automatik sebaik kembali ke Skrin Utama untuk jimat RAM 2 GB (tidak kacau Google Play Services)</string>
+    <string name="auto_clear_ram_enabled_toast">Auto Bersih RAM diaktifkan.</string>
+    <string name="auto_clear_ram_disabled_toast">Auto Bersih RAM dimatikan.</string>
     <string name="admin_btn_change_pin">Tukar PIN</string>
     <string name="admin_btn_exit_kid_mode">Skrin Budak</string>
 

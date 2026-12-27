@@ -40,6 +40,21 @@ class LauncherPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_IMMERSIVE_MODE, false)
         set(value) = prefs.edit().putBoolean(KEY_IMMERSIVE_MODE, value).apply()
 
+    var isAutoClearRamEnabled: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_CLEAR_RAM_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_AUTO_CLEAR_RAM_ENABLED, value).apply()
+
+    var lastLaunchedAppPackage: String?
+        get() = prefs.getString(KEY_LAST_LAUNCHED_APP_PKG, null)?.trim()?.takeIf { it.isNotEmpty() }
+        set(value) {
+            val cleaned = value?.trim().orEmpty()
+            if (cleaned.isEmpty()) {
+                prefs.edit().remove(KEY_LAST_LAUNCHED_APP_PKG).apply()
+            } else {
+                prefs.edit().putString(KEY_LAST_LAUNCHED_APP_PKG, cleaned).apply()
+            }
+        }
+
     var isFloatingHomeEnabled: Boolean
         get() = prefs.getBoolean(KEY_FLOATING_HOME_ENABLED, false)
         set(value) = prefs.edit().putBoolean(KEY_FLOATING_HOME_ENABLED, value).apply()
@@ -502,6 +517,8 @@ class LauncherPrefs(context: Context) {
         private const val KEY_ORIENTATION_MODE = "orientation_mode"
         private const val KEY_GRID_COLUMN_MODE = "grid_column_mode"
         private const val KEY_IMMERSIVE_MODE = "is_immersive_mode"
+        private const val KEY_AUTO_CLEAR_RAM_ENABLED = "auto_clear_ram_enabled"
+        private const val KEY_LAST_LAUNCHED_APP_PKG = "last_launched_app_pkg"
         private const val KEY_FLOATING_HOME_ENABLED = "floating_home_enabled"
         private const val KEY_FLOATING_HOME_SIZE_MODE = "floating_home_size_mode"
         private const val KEY_FLOATING_HOME_SIDE_RIGHT = "floating_home_side_right"
