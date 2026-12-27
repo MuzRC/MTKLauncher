@@ -4,10 +4,11 @@ data class AppLimitConfig(
     val packageName: String,
     val sessionLimitMinutes: Int = 0,
     val cooldownMinutes: Int = 0,
-    val dailyLimitMinutes: Int = 0
+    val dailyLimitMinutes: Int = 0,
+    val isEntertainmentGroup: Boolean = false
 ) {
     fun hasAnyLimit(): Boolean {
-        return sessionLimitMinutes > 0 || dailyLimitMinutes > 0
+        return sessionLimitMinutes > 0 || dailyLimitMinutes > 0 || isEntertainmentGroup
     }
 }
 
@@ -17,6 +18,14 @@ data class AppUsageRecord(
     val sessionUsedMs: Long = 0L,
     val lastUsedWallMs: Long = 0L,
     val cooldownUntilWallMs: Long = 0L
+)
+
+data class EntertainmentGroupState(
+    val dayKey: String,
+    val sessionUsedMs: Long = 0L,
+    val lastUsedWallMs: Long = 0L,
+    val cooldownUntilWallMs: Long = 0L,
+    val cooldownDurationMinutes: Int = 0
 )
 
 data class ActiveAppSession(

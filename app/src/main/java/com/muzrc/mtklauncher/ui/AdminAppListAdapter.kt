@@ -91,10 +91,13 @@ class AdminAppListAdapter(
         status: AppLimitStatus?
     ): String {
         val parts = ArrayList<String>()
+        if (cfg.isEntertainmentGroup) {
+            parts.add(ctx.getString(R.string.admin_app_limit_part_entertainment))
+        }
         if (cfg.sessionLimitMinutes > 0) {
             parts.add(ctx.getString(R.string.admin_app_limit_part_session, cfg.sessionLimitMinutes))
         }
-        if (cfg.cooldownMinutes > 0 && cfg.sessionLimitMinutes > 0) {
+        if (cfg.cooldownMinutes > 0 && (cfg.sessionLimitMinutes > 0 || cfg.isEntertainmentGroup)) {
             parts.add(ctx.getString(R.string.admin_app_limit_part_cooldown, cfg.cooldownMinutes))
         }
         if (cfg.dailyLimitMinutes > 0) {

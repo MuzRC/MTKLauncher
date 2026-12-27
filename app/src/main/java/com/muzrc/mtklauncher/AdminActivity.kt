@@ -15,6 +15,7 @@ import android.text.InputType
 import android.text.TextWatcher
 import android.view.View
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -655,6 +656,20 @@ class AdminActivity : AppCompatActivity() {
         }
         body.addView(tvHint)
 
+        val cbEntertainment = CheckBox(this).apply {
+            text = getString(R.string.app_limit_dialog_entertainment_label)
+            textSize = 14f
+            isChecked = existingCfg?.isEntertainmentGroup == true
+            setPadding(dpToPx(4), dpToPx(12), 0, dpToPx(2))
+        }
+        val tvEntertainmentDesc = TextView(this).apply {
+            text = getString(R.string.app_limit_dialog_entertainment_desc)
+            textSize = 11f
+            setPadding(dpToPx(32), 0, 0, dpToPx(4))
+        }
+        body.addView(cbEntertainment)
+        body.addView(tvEntertainmentDesc)
+
         fun addNumberField(labelRes: Int, currentVal: Int, maxVal: Int): EditText {
             val tv = TextView(this).apply {
                 text = getString(labelRes, maxVal)
@@ -796,7 +811,8 @@ class AdminActivity : AppCompatActivity() {
                     ).show()
                     return@setOnClickListener
                 }
-                if (sessionMin == 0 && cooldownMin > 0) {
+                val isEntertainment = cbEntertainment.isChecked
+                if (!isEntertainment && sessionMin == 0 && cooldownMin > 0) {
                     Toast.makeText(
                         this,
                         getString(R.string.app_limit_err_cooldown_needs_session),
@@ -809,7 +825,8 @@ class AdminActivity : AppCompatActivity() {
                     packageName = app.packageName,
                     sessionLimitMinutes = sessionMin,
                     cooldownMinutes = cooldownMin,
-                    dailyLimitMinutes = dailyMin
+                    dailyLimitMinutes = dailyMin,
+                    isEntertainmentGroup = isEntertainment
                 )
                 AppLimitManager.saveAppLimitConfig(this, prefs, newCfg)
                 refreshAdminAppLimits()

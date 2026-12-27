@@ -34,12 +34,15 @@
     <string name="app_limit_blocked_cooldown_toast">%1$s sedang dalam waktu rehat (%2$s lagi).</string>
     <string name="app_limit_blocked_daily_toast">%1$s sudah mencapai had harian. Boleh dibuka semula esok.</string>
     <string name="admin_app_limit_btn">Had Masa</string>
+    <string name="admin_app_limit_part_entertainment">Hiburan</string>
     <string name="admin_app_limit_part_session">Sesi %1$dm</string>
     <string name="admin_app_limit_part_cooldown">Rehat %1$dm</string>
     <string name="admin_app_limit_part_daily">Hari %1$dm</string>
     <string name="admin_app_limit_part_used">Guna %1$dm</string>
     <string name="app_limit_dialog_title_fmt">Had Masa: %1$s</string>
     <string name="app_limit_dialog_hint">Tetapkan 0 untuk tanpa had. Hanya memberi kesan kepada aplikasi ini sahaja.</string>
+    <string name="app_limit_dialog_entertainment_label">Kumpulan App Hiburan</string>
+    <string name="app_limit_dialog_entertainment_desc">Baki sesi bersambung &amp; tempoh rehat dikunci serentak untuk semua app hiburan (termasuk bila had harian tamat). Had harian kekal asing setiap app.</string>
     <string name="app_limit_dialog_status_used">Digunakan hari ini: %1$d minit. Tetapkan 0 untuk tanpa had.</string>
     <string name="app_limit_dialog_status_cooldown">Digunakan hari ini: %1$d minit • Sedang rehat (%2$s lagi).</string>
     <string name="app_limit_dialog_status_daily_done">Digunakan hari ini: %1$d minit • Had harian tamat.</string>

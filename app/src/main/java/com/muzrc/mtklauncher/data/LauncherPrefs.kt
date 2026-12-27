@@ -6,6 +6,7 @@ import android.os.SystemClock
 import com.muzrc.mtklauncher.model.ActiveAppSession
 import com.muzrc.mtklauncher.model.AppLimitConfig
 import com.muzrc.mtklauncher.model.AppUsageRecord
+import com.muzrc.mtklauncher.model.EntertainmentGroupState
 import com.muzrc.mtklauncher.security.PinSecurity
 import org.json.JSONObject
 
@@ -210,11 +211,13 @@ class LauncherPrefs(context: Context) {
                 val sessionMin = obj.optInt("s", 0).coerceIn(0, MAX_APP_SESSION_MINUTES)
                 val cooldownMin = obj.optInt("c", 0).coerceIn(0, MAX_APP_COOLDOWN_MINUTES)
                 val dailyMin = obj.optInt("d", 0).coerceIn(0, MAX_APP_DAILY_MINUTES)
+                val isEntertainment = obj.optBoolean("e", false)
                 val cfg = AppLimitConfig(
                     packageName = pkg,
                     sessionLimitMinutes = sessionMin,
                     cooldownMinutes = cooldownMin,
-                    dailyLimitMinutes = dailyMin
+                    dailyLimitMinutes = dailyMin,
+                    isEntertainmentGroup = isEntertainment
                 )
                 if (cfg.hasAnyLimit()) {
                     result[pkg] = cfg
@@ -238,7 +241,8 @@ class LauncherPrefs(context: Context) {
             packageName = pkg,
             sessionLimitMinutes = config.sessionLimitMinutes.coerceIn(0, MAX_APP_SESSION_MINUTES),
             cooldownMinutes = config.cooldownMinutes.coerceIn(0, MAX_APP_COOLDOWN_MINUTES),
-            dailyLimitMinutes = config.dailyLimitMinutes.coerceIn(0, MAX_APP_DAILY_MINUTES)
+            dailyLimitMinutes = config.dailyLimitMinutes.coerceIn(0, MAX_APP_DAILY_MINUTES),
+            isEntertainmentGroup = config.isEntertainmentGroup
         )
         if (normalized.hasAnyLimit()) {
             current[pkg] = normalized
@@ -269,6 +273,7 @@ class LauncherPrefs(context: Context) {
                 put("s", cfg.sessionLimitMinutes)
                 put("c", cfg.cooldownMinutes)
                 put("d", cfg.dailyLimitMinutes)
+                put("e", cfg.isEntertainmentGroup)
             }
             root.put(pkg, obj)
         }
@@ -372,6 +377,40 @@ class LauncherPrefs(context: Context) {
 
     fun clearActiveAppSession() {
         prefs.edit().remove(KEY_ACTIVE_APP_SESSION).apply()
+    }
+
+    fun getEntertainmentGroupState(): EntertainmentGroupState? {
+        val raw = prefs.getString(KEY_ENTERTAINMENT_GROUP_STATE, null) ?: return null
+        if (raw.isBlank()) return null
+        return try {
+            val obj = JSONObject(raw)
+            val dayKey = obj.optString("k", "").trim()
+            if (dayKey.isEmpty()) return null
+            EntertainmentGroupState(
+                dayKey = dayKey,
+                sessionUsedMs = obj.optLong("su", 0L).coerceAtLeast(0L),
+                lastUsedWallMs = obj.optLong("lu", 0L).coerceAtLeast(0L),
+                cooldownUntilWallMs = obj.optLong("cu", 0L).coerceAtLeast(0L),
+                cooldownDurationMinutes = obj.optInt("cd", 0).coerceIn(0, MAX_APP_COOLDOWN_MINUTES)
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun saveEntertainmentGroupState(state: EntertainmentGroupState) {
+        val obj = JSONObject().apply {
+            put("k", state.dayKey)
+            put("su", state.sessionUsedMs.coerceAtLeast(0L))
+            put("lu", state.lastUsedWallMs.coerceAtLeast(0L))
+            put("cu", state.cooldownUntilWallMs.coerceAtLeast(0L))
+            put("cd", state.cooldownDurationMinutes.coerceIn(0, MAX_APP_COOLDOWN_MINUTES))
+        }
+        prefs.edit().putString(KEY_ENTERTAINMENT_GROUP_STATE, obj.toString()).apply()
+    }
+
+    fun clearEntertainmentGroupState() {
+        prefs.edit().remove(KEY_ENTERTAINMENT_GROUP_STATE).apply()
     }
 
     fun getSuspendedLimitPackages(): Set<String> {
@@ -546,6 +585,7 @@ class LauncherPrefs(context: Context) {
         private const val KEY_APP_USAGE_RECORDS = "app_limit_usage_json"
         private const val KEY_ACTIVE_APP_SESSION = "app_limit_active_session_json"
         private const val KEY_SUSPENDED_LIMIT_PACKAGES = "app_limit_suspended_packages"
+        private const val KEY_ENTERTAINMENT_GROUP_STATE = "app_limit_ent_group_json"
 
         private const val KEY_WHITELIST = "whitelisted_packages"
         private const val KEY_PIN_HASH = "admin_pin_hash"
