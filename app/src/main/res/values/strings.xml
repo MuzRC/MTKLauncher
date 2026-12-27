@@ -5,6 +5,7 @@
     <string name="wifi_connected">Wi-Fi</string>
     <string name="wifi_disconnected">Tiada Wi-Fi</string>
     <string name="battery_percent_format">%1$d%%</string>
+    <string name="battery_power_save_format">%1$d%% • Jimat</string>
     <string name="err_open_app">Tidak dapat membuka aplikasi ini.</string>
     <string name="err_open_settings">Tidak dapat membuka tetapan sistem.</string>
     <string name="empty_apps_hint">Tiada aplikasi yang dibenarkan.</string>

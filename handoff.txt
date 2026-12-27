@@ -36,11 +36,12 @@ Tema UI       : Dwi-Tema (Dark Midnight Lalai & Soft Day, Tukar di Panel Admin)
   * Sebaik pengguna kembali ke Skrin Utama (tekan Back, Butang Terapung, atau ditarik keluar oleh Had Masa / Rehat Mata), pelancar menunggu lengahan selamat 1.2 saat sebelum memanggil ActivityManager.killBackgroundProcesses() khusus pada pakej aplikasi budak tersebut; jika pengguna terus bertukar ke aplikasi lain sebelum 1.2 saat tamat, aplikasi sebelumnya dibersihkan terus sebelum aplikasi baharu dibuka.
   * Pakej sistem kritikal (Google Play Services, GSF, Play Store, Chrome, WebView, SystemUI) dilindungi sepenuhnya daripada dibersihkan supaya log masuk Google & YouTube Kids kekal stabil tanpa skrin putih.
   * Boleh dihidupkan atau dimatikan bila-bila masa dari Panel Admin.
-- Skrin Utama Budak, HUD Pintar & Dwi-Tema (FASA 1, FASA 2, FASA 6, FASA 7, FASA 8 + PATCH 1–3B, FASA 9A–9B & FASA 10):
-  * Bar Atas Minimalis (FASA 6):
+- Skrin Utama Budak, HUD Pintar & Dwi-Tema (FASA 1, FASA 2, FASA 6, FASA 7, FASA 8 + PATCH 1–3B, FASA 9A–9B, FASA 10 & FASA 11):
+  * Bar Atas Minimalis (FASA 6 & FASA 11):
     - Jam digital dengan saat (HH:mm:ss) menggunakan format nombor sekata (tnum) dan pemasa ringan yang hanya berjalan semasa Skrin Budak aktif (onResume hingga onPause) bagi menjimatkan CPU/bateri MT6750, diikuti tarikh Bahasa Melayu di kiri.
     - Status Wi-Fi di kanan memaparkan nama rangkaian Wi-Fi (SSID) bersambung secara langsung (melalui NetworkCallback + WifiManager, dengan had lebar & ellipsize) dan jatuh kembali ke label "Wi-Fi" jika sistem menyekat bacaan SSID.
-    - Status Bateri (%) berwarna dinamik (hijau >50%, kuning 20-50%, merah <20%) bersama ikon mengecas (ic_battery_charging.xml) dan animasi denyutan lembut (ObjectAnimator) semasa mengecas yang berhenti automatik ketika onPause/skrin padam.
+    - Status Bateri (%) berwarna dinamik (hijau >50%, kuning 20-50%, merah <20%) bersama ikon mengecas (ic_battery_charging.xml) dan animasi denyutan lembut berasaskan pemasa Handler ringan (FASA 11 — kebal skala animasi 0 semasa Power Save Mode) yang berhenti automatik ketika onPause/skrin padam.
+    - Indikator & Animasi Power Save Mode Gaya 1 (FASA 11): Mengesan PowerManager.ACTION_POWER_SAVE_MODE_CHANGED dan isPowerSaveMode secara automatik, memaparkan ikon bateri jimat khas (ic_battery_saver.xml) berwarna oren/ambar (#F97316) serta label ringkas "%1$d%% • Jimat" (ikon mengecas tetap diutamakan jika sedang dicas). Sebaik memasuki Power Save Mode, pil bateri memainkan animasi sorotan denyutan lembut 3 kali (~1.4 saat, berasaskan Handler yang kebal animator_duration_scale = 0) kemudian kekal statik bagi penjimatan CPU/bateri maksimum.
   * Grid Kad App Terkunci Mati & Kolum Boleh Laras (FASA 6 & FASA 9B):
     - Pilihan Auto (4 kolum melintang / 3 kolum menegak) atau laras manual tetap 2 hingga 6 kolum di Panel Admin (LauncherPrefs.gridColumnMode).
     - AppGridAdapter melaras saiz kad, ikon, teks, dan lencana Had Masa secara dinamik mengikut jumlah kolum; tekan lama kekal disekat supaya susunan ikon tidak boleh dialih/dibuang.
@@ -66,22 +67,22 @@ Tema UI       : Dwi-Tema (Dark Midnight Lalai & Soft Day, Tukar di Panel Admin)
   * Pintu Rahsia: Ketuk Jam 5 kali dalam 3 saat untuk buka Dialog PIN Admin (PinGateDialog.kt).
   * Keselamatan PIN (PinSecurity.kt): Disimpan secara hash SHA-256 (10,000 pusingan) + salt 16-byte rawak dengan perbandingan masa tetap (MessageDigest.isEqual); sekatan automatik 30 saat (SystemClock.elapsedRealtime) jika salah 5 kali berturut-turut beserta animasi gegar.
   * Panel Kawalan Admin (AdminActivity.kt): Susunan 1-baris lapang merangkumi kedudukan atas Semak Kemaskini, kawalan Mod Device Owner (3 suis + Lepas Status), 3 pintasan pantas (Wi-Fi, Settings, Pelancar Asal/Home App), suis Dwi-Tema Gelap/Cerah, kunci orientasi (Auto / Landskap / Potret), laras Jumlah Kotak Paparan Utama (Auto / 2–6), suis Butang Terapung Balik Utama + pilihan 3 saiz (Sederhana / Besar / Sangat Besar), kad Jadual Waktu Guna Tablet + Rehat Mata Berkala + butang Uji Skrin Rehat / Henti Ujian Rehat, suis Mod Imersif sembunyi bar status, suis Auto Bersih RAM Lepas Tutup App (Fasa 10), butang Tukar PIN, dan senarai penuh app dengan kotak carian + suis On/Off whitelist + butang Had Masa per-app (dialog 3 nilai + Reset Hari Ini + Buang Had).
-- Semakan Sistem In-App Updater (Peraturan 8 - DISAHKAN AKTIF FASA 3 & KEKAL FASA 10):
+- Semakan Sistem In-App Updater (Peraturan 8 - DISAHKAN AKTIF FASA 3 & KEKAL FASA 11):
   * Butang manual "Semak Kemaskini" + "Muat Turun" / "Batal Muat Turun" + "Pasang APK Tersimpan" terletak di kedudukan utama atas dalam AdminActivity.kt (merujuk version.json rasmi dari GitHub MuzRC/MTKLauncher menggunakan org.json.JSONObject tanpa pustaka berat).
   * ApkDownloadService.kt jalankan muat turun berterusan di Foreground Service (dataSync) bersama PARTIAL_WAKE_LOCK dan WifiLock walaupun skrin dimatikan (screen off), menyokong ubah hala (redirect) GitHub Releases, bar kemajuan langsung (dikekang kadar kemas kini untuk cip MT6750), dan pembersihan APK lama automatik.
   * ApkInstaller.kt laksana auto-install satu kali (tryAutoInstallOnce) secara tidak menyekat (non-blocking Handler) melalui FileProvider selepas muat turun selesai, lengkap dengan semakan izin canRequestPackageInstalls() serta bendera anti-gandaan untuk mengelakkan aplikasi membeku (install freeze).
-  * Serasi penuh dengan Mod Lock Task, Butang Terapung, Jadual Waktu, Rehat Mata Berkala, Had Masa Per-App, dan Auto Bersih RAM: Lock Task & Butang Terapung dilepaskan secara automatik di Panel Admin, serta ScheduleAlarmReceiver dan AppLimitAlarmReceiver kedua-duanya menghormati bendera AdminActivity.isAdminVisible supaya kemas kini APK tidak terganggu.
+  * Serasi penuh dengan Mod Lock Task, Butang Terapung, Jadual Waktu, Rehat Mata Berkala, Had Masa Per-App, Auto Bersih RAM, dan Power Save Mode: Lock Task & Butang Terapung dilepaskan secara automatik di Panel Admin, serta ScheduleAlarmReceiver dan AppLimitAlarmReceiver kedua-duanya menghormati bendera AdminActivity.isAdminVisible supaya kemas kini APK tidak terganggu.
 - Mod Device Owner / Kunci Ketat Kiosk & Direct Boot (FASA 4, FASA 5, FASA 7 & FASA 9A–9B):
   * MtkDeviceAdminReceiver.kt + res/xml/device_admin_receiver.xml didaftar dalam AndroidManifest.xml untuk pengaktifan ADB: adb shell dpm set-device-owner com.muzrc.mtklauncher/.security.MtkDeviceAdminReceiver
   * Profil tambahan Guest (UserInfo{10:Guest:14}) pada tablet ZMX XT30J telah dipadam (pm remove-user 10) sebelum dpm set-device-owner berjaya disahkan.
   * Nota Peranti ZMX XT30J (Android 8.0): Chrome (com.android.chrome) dan Google Play Services (com.google.android.gms) mesti kekal aktif sebagai enjin WebView & log masuk Google untuk YouTube Kids; kekal tersorok daripada Skrin Budak selagi tidak dimasukkan dalam whitelist MTKLauncher dan dikecualikan daripada Auto Bersih RAM.
   * Direct Boot & BootPolicyReceiver.kt (FASA 7 & FASA 9A): Berbendera directBootAware="true" dengan cerminan tetapan dalam Device Protected Storage (LauncherPrefs) untuk mengunci terus bar notifikasi pada LOCKED_BOOT_COMPLETED sebelum PIN skrin kunci dibuka, disertai setKeyguardDisabledFeatures(KEYGUARD_DISABLE_FEATURES_ALL) serta penjadualan semula penggera jadual, rehat mata, dan had masa per-app pada BOOT_COMPLETED / USER_UNLOCKED / TIME_SET / MY_PACKAGE_REPLACED.
   * DeviceOwnerManager.kt menguruskan Kunci Bar Notifikasi, Kunci Pelancar Kekal, Kunci Recent Items (Mod Lock Task), Padam Skrin Automatik (lockNow), penggantungan khusus aplikasi tamat had/rehat (setPackagesSuspended), penyelarasan Direct Boot, dan butang selamat Lepas Status Device Owner (menyahgantung semua app secara automatik).
-- Pengoptimuman R8 (AKTIF FASA 5 & KEKAL FASA 10):
+- Pengoptimuman R8 (AKTIF FASA 5 & KEKAL FASA 11):
   * isMinifyEnabled = true dan isShrinkResources = true diaktifkan pada build release dalam app/build.gradle.kts bersama app/proguard-rules.pro.
 
 ------------------------------------------------------------
-2. STRUKTUR DIREKTORI SEMASA (FASA 10)
+2. STRUKTUR DIREKTORI SEMASA (FASA 11)
 ------------------------------------------------------------
 MTKLauncher/
 ├── .github/
@@ -146,6 +147,7 @@ MTKLauncher/
             │   ├── bg_status_pill_light.xml
             │   ├── ic_battery.xml
             │   ├── ic_battery_charging.xml
+            │   ├── ic_battery_saver.xml
             │   ├── ic_bedtime.xml
             │   ├── ic_home.xml
             │   ├── ic_launcher_background.xml
@@ -187,10 +189,11 @@ MTKLauncher/
 - FASA 8 PATCH 2 (BUILD & UJI DI PERANTI): Naik taraf Butang Terapung Balik Utama dengan 3 pilihan saiz boleh laras di Panel Admin (Sederhana 52dp, Besar 64dp sebagai lalai mesra tablet, Sangat Besar 76dp), pil bulat 40dp + bingkai 2dp serasi Dwi-Tema, serta pelarasan snap tepi skrin automatik selepas ukuran sebenar.
 - FASA 8 PATCH 3A & 3B (BUILD & UJI DI PERANTI): Fungsi Uji Skrin Rehat (lengahan 15 saat sebelum rehat lalai/semasa bermula, penggera terasing, butang Langkau Ujian hanya pada mod ujian di Skrin Rehat, dan butang Uji/Henti di Panel Admin).
 - FASA 9A & 9B (BUILD & UJI DI PERANTI): Sistem Had Masa Per-App lengkap (Had 1 Sesi, Masa Rehat, Had Harian per-pakej, jeda automatik skrin padam, elak helah tutup-buka app, penggantungan khusus Device Owner, lencana status di kad Skrin Budak, dan butang Had Masa + dialog 3 nilai + Reset Hari Ini di Panel Admin).
-- FASA 10 (DIJANA DALAM ZIP): Penambahan ciri Auto Bersih RAM Lepas Tutup App (izin KILL_BACKGROUND_PROCESSES dalam AndroidManifest.xml, suis kawalan lalai aktif dalam Panel Admin, penjejakan app terakhir & pembersihan proses latar selepas 1.2 saat kembali ke Skrin Utama atau sebelum bertukar app lain, dengan perlindungan penuh pakej sistem Google/Chrome/WebView).
+- FASA 10 (BUILD & UJI DI PERANTI): Ciri Auto Bersih RAM Lepas Tutup App (izin KILL_BACKGROUND_PROCESSES, suis kawalan lalai aktif dalam Panel Admin, pembersihan proses latar selepas 1.2 saat kembali ke Skrin Utama atau sebelum bertukar app lain, dengan perlindungan penuh pakej sistem Google/Chrome/WebView).
+- FASA 11 (DIJANA DALAM ZIP): Indikator & animasi masuk Power Save Mode Gaya 1 (ikon baharu ic_battery_saver.xml, warna oren/ambar battery_saver dalam colors.xml, label "%1$d%% • Jimat" dalam strings.xml, pengesanan ACTION_POWER_SAVE_MODE_CHANGED dengan 3 denyutan sorotan lembut sekali masa masuk berasaskan pemasa Handler yang kebal animator_duration_scale = 0, serta naik taraf denyutan mengecas ke enjin Handler ringan yang sama).
 
 [SEDANG DILAKSANAKAN]
-- Ekstrak Fasa 10 di Termux, push ke GitHub untuk binaan APK release R8 hijau, kemas kini melalui In-App Updater di tablet ZMX XT30J, dan uji kelancaran RAM 2 GB selepas keluar daripada YouTube Kids atau aplikasi permainan.
+- Ekstrak Fasa 11 di Termux, push ke GitHub untuk binaan APK release R8 hijau, kemas kini melalui In-App Updater di tablet ZMX XT30J, dan uji pertukaran Power Save Mode (animasi masuk 3 denyutan + ikon jimat oren + label "• Jimat" serta animasi mengecas kekal lancar walaupun dalam Power Save Mode).
 
 [DALAM PERANCANGAN]
 - Ujian kestabilan lapangan jangka panjang pada tablet ZMX XT30J dan mematikan USB debugging selepas semua ujian lulus.
@@ -198,18 +201,15 @@ MTKLauncher/
 - Pilihan lanjutan (jika diperlukan nanti): jadual berbeza antara hari sekolah (Isnin–Jumaat) dan hujung minggu (Sabtu–Ahad).
 
 ------------------------------------------------------------
-4. REKOD PERUBAHAN STRUKTUR FAIL (FASA 10 - AUTO BERSIH RAM)
+4. REKOD PERUBAHAN STRUKTUR FAIL (FASA 11 - ANIMASI POWER SAVE MODE GAYA 1)
 ------------------------------------------------------------
 [DITAMBAH]
-- Tiada
+- app/src/main/res/drawable/ic_battery_saver.xml
 
 [DIUBAH]
-- app/src/main/AndroidManifest.xml
-- app/src/main/java/com/muzrc/mtklauncher/data/LauncherPrefs.kt
-- app/src/main/java/com/muzrc/mtklauncher/MainActivity.kt
-- app/src/main/res/layout/activity_admin.xml
-- app/src/main/java/com/muzrc/mtklauncher/AdminActivity.kt
+- app/src/main/res/values/colors.xml
 - app/src/main/res/values/strings.xml
+- app/src/main/java/com/muzrc/mtklauncher/MainActivity.kt
 - handoff.txt
 
 [DIPADAM]

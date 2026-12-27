@@ -1,8 +1,6 @@
 package com.muzrc.mtklauncher
 
-import android.animation.ObjectAnimator
 import android.app.ActivityManager
-import android.animation.ValueAnimator
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -47,6 +45,10 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 
 class MainActivity : AppCompatActivity() {
 
@@ -67,6 +69,12 @@ class MainActivity : AppCompatActivity() {
     private var isActivityResumed = false
     private var isClockTickerRunning = false
     private var isBatteryCharging = false
+    private var isPowerSaveModeActive = false
+    private var hasObservedPowerSaveState = false
+    private var isChargingPulseRunning = false
+    private var chargingPulseStep = 0
+    private var isPowerSaveEntryAnimRunning = false
+    private var powerSaveEntryAnimStep = 0
     private var isNetworkCallbackRegistered = false
     private var isScreenLimitReceiverRegistered = false
     private var currentScheduleMode: ScheduleMode? = null
@@ -76,8 +84,44 @@ class MainActivity : AppCompatActivity() {
     private var hasActiveCooldownApps = false
     private var appLimitTickCounter = 0
     private var lastBlockedPackages: Set<String> = emptySet()
-    private var batteryPulseAnimator: ObjectAnimator? = null
     private var pendingClearRamRunnable: Runnable? = null
+
+    private val chargingPulseRunnable = object : Runnable {
+        override fun run() {
+            if (!isChargingPulseRunning || !isActivityResumed || isFinishing || isDestroyed) {
+                stopBatteryChargingAnimation()
+                return
+            }
+            val phase = (chargingPulseStep % CHARGING_PULSE_STEPS).toDouble() / CHARGING_PULSE_STEPS
+            val wave = (1.0 - cos(phase * 2.0 * PI)) * 0.5
+            binding.ivBattery.alpha = (1.0f - (wave * 0.65)).toFloat()
+            chargingPulseStep = (chargingPulseStep + 1) % CHARGING_PULSE_STEPS
+            clockHandler.postDelayed(this, CHARGING_PULSE_FRAME_MS)
+        }
+    }
+
+    private val powerSaveEntryAnimRunnable = object : Runnable {
+        override fun run() {
+            if (!isPowerSaveEntryAnimRunning || !isActivityResumed || isFinishing || isDestroyed) {
+                stopPowerSaveEntryAnimation()
+                return
+            }
+            if (powerSaveEntryAnimStep >= POWER_SAVE_ENTRY_TOTAL_STEPS) {
+                stopPowerSaveEntryAnimation()
+                return
+            }
+            val progress = powerSaveEntryAnimStep.toDouble() / POWER_SAVE_ENTRY_TOTAL_STEPS
+            // 3 denyutan sorotan lembut (kebal animator_duration_scale = 0 semasa Power Save Mode)
+            val pulseWave = abs(sin(progress * POWER_SAVE_ENTRY_PULSES * PI))
+            val scale = (1.0 + pulseWave * 0.07).toFloat()
+            val alpha = (1.0 - pulseWave * 0.30).toFloat()
+            binding.pillBattery.scaleX = scale
+            binding.pillBattery.scaleY = scale
+            binding.pillBattery.alpha = alpha
+            powerSaveEntryAnimStep++
+            clockHandler.postDelayed(this, POWER_SAVE_ENTRY_FRAME_MS)
+        }
+    }
 
     private val clockTickRunnable = object : Runnable {
         override fun run() {
@@ -201,7 +245,8 @@ class MainActivity : AppCompatActivity() {
                 Intent.ACTION_BATTERY_CHANGED -> updateBatteryStatus(intent)
 
                 Intent.ACTION_POWER_CONNECTED,
-                Intent.ACTION_POWER_DISCONNECTED -> refreshBatteryOnce()
+                Intent.ACTION_POWER_DISCONNECTED,
+                PowerManager.ACTION_POWER_SAVE_MODE_CHANGED -> refreshBatteryOnce()
 
                 WifiManager.NETWORK_STATE_CHANGED_ACTION -> updateWifiStatus()
             }
@@ -269,6 +314,7 @@ class MainActivity : AppCompatActivity() {
         super.onStop()
         stopClockTicker()
         stopBatteryChargingAnimation()
+        stopPowerSaveEntryAnimation()
         unregisterNetworkCallback()
         unregisterSystemReceivers()
     }
@@ -305,6 +351,7 @@ class MainActivity : AppCompatActivity() {
         cancelPendingRamClear()
         stopClockTicker()
         stopBatteryChargingAnimation()
+        stopPowerSaveEntryAnimation()
         super.onPause()
     }
 
@@ -312,6 +359,7 @@ class MainActivity : AppCompatActivity() {
         cancelPendingRamClear()
         stopClockTicker()
         stopBatteryChargingAnimation()
+        stopPowerSaveEntryAnimation()
         unregisterScreenAndLimitReceiver()
         super.onDestroy()
     }
@@ -876,6 +924,15 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun isPowerSaveModeNow(): Boolean {
+        return try {
+            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+            pm?.isPowerSaveMode == true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun updateBatteryStatus(intent: Intent) {
         val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
         val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
@@ -888,20 +945,40 @@ class MainActivity : AppCompatActivity() {
             (isPlugged && pct < 100 && status != BatteryManager.BATTERY_STATUS_DISCHARGING)
         val showChargingIcon = chargingNow || (isPlugged && status == BatteryManager.BATTERY_STATUS_FULL)
 
+        val powerSaveNow = isPowerSaveModeNow()
+        val enteredPowerSave = hasObservedPowerSaveState && !isPowerSaveModeActive && powerSaveNow
+        val exitedPowerSave = hasObservedPowerSaveState && isPowerSaveModeActive && !powerSaveNow
+        hasObservedPowerSaveState = true
+        isPowerSaveModeActive = powerSaveNow
         isBatteryCharging = chargingNow
 
         val statusColor = when {
+            powerSaveNow && !showChargingIcon -> ContextCompat.getColor(this, R.color.battery_saver)
             pct > 50 -> ContextCompat.getColor(this, R.color.battery_high)
             pct >= 20 -> ContextCompat.getColor(this, R.color.battery_mid)
             else -> ContextCompat.getColor(this, R.color.battery_low)
         }
 
-        binding.ivBattery.setImageResource(
-            if (showChargingIcon) R.drawable.ic_battery_charging else R.drawable.ic_battery
-        )
+        val iconRes = when {
+            showChargingIcon -> R.drawable.ic_battery_charging
+            powerSaveNow -> R.drawable.ic_battery_saver
+            else -> R.drawable.ic_battery
+        }
+
+        binding.ivBattery.setImageResource(iconRes)
         binding.ivBattery.setColorFilter(statusColor)
         binding.tvBatteryPct.setTextColor(statusColor)
-        binding.tvBatteryPct.text = getString(R.string.battery_percent_format, pct)
+        binding.tvBatteryPct.text = if (powerSaveNow) {
+            getString(R.string.battery_power_save_format, pct)
+        } else {
+            getString(R.string.battery_percent_format, pct)
+        }
+
+        if (exitedPowerSave) {
+            stopPowerSaveEntryAnimation()
+        } else if (enteredPowerSave && isActivityResumed) {
+            startPowerSaveEntryAnimation()
+        }
 
         if (chargingNow && isActivityResumed) {
             startBatteryChargingAnimation()
@@ -911,20 +988,32 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startBatteryChargingAnimation() {
-        val existing = batteryPulseAnimator
-        if (existing != null && existing.isRunning) return
-        batteryPulseAnimator = ObjectAnimator.ofFloat(binding.ivBattery, View.ALPHA, 1.0f, 0.3f).apply {
-            duration = 850L
-            repeatCount = ValueAnimator.INFINITE
-            repeatMode = ValueAnimator.REVERSE
-            start()
-        }
+        if (isChargingPulseRunning) return
+        isChargingPulseRunning = true
+        chargingPulseStep = 0
+        clockHandler.removeCallbacks(chargingPulseRunnable)
+        chargingPulseRunnable.run()
     }
 
     private fun stopBatteryChargingAnimation() {
-        batteryPulseAnimator?.cancel()
-        batteryPulseAnimator = null
+        isChargingPulseRunning = false
+        clockHandler.removeCallbacks(chargingPulseRunnable)
         binding.ivBattery.alpha = 1.0f
+    }
+
+    private fun startPowerSaveEntryAnimation() {
+        stopPowerSaveEntryAnimation()
+        isPowerSaveEntryAnimRunning = true
+        powerSaveEntryAnimStep = 0
+        powerSaveEntryAnimRunnable.run()
+    }
+
+    private fun stopPowerSaveEntryAnimation() {
+        isPowerSaveEntryAnimRunning = false
+        clockHandler.removeCallbacks(powerSaveEntryAnimRunnable)
+        binding.pillBattery.scaleX = 1.0f
+        binding.pillBattery.scaleY = 1.0f
+        binding.pillBattery.alpha = 1.0f
     }
 
     private fun registerNetworkCallback() {
@@ -988,6 +1077,7 @@ class MainActivity : AppCompatActivity() {
             addAction(Intent.ACTION_BATTERY_CHANGED)
             addAction(Intent.ACTION_POWER_CONNECTED)
             addAction(Intent.ACTION_POWER_DISCONNECTED)
+            addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
             addAction(WifiManager.NETWORK_STATE_CHANGED_ACTION)
             addAction(UsageScheduleManager.ACTION_SCHEDULE_STATE_CHANGED)
         }
@@ -1066,6 +1156,11 @@ class MainActivity : AppCompatActivity() {
         private const val ADMIN_TAP_REQUIRED = 5
         private const val ADMIN_TAP_WINDOW_MS = 3000L
         private const val AUTO_CLEAR_RAM_DELAY_MS = 1200L
+        private const val CHARGING_PULSE_FRAME_MS = 70L
+        private const val CHARGING_PULSE_STEPS = 24
+        private const val POWER_SAVE_ENTRY_FRAME_MS = 45L
+        private const val POWER_SAVE_ENTRY_TOTAL_STEPS = 32
+        private const val POWER_SAVE_ENTRY_PULSES = 3
 
         private val PROTECTED_SYSTEM_PACKAGES = setOf(
             "android",
