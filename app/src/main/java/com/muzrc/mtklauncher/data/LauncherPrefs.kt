@@ -3,7 +3,11 @@ package com.muzrc.mtklauncher.data
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.SystemClock
+import com.muzrc.mtklauncher.model.ActiveAppSession
+import com.muzrc.mtklauncher.model.AppLimitConfig
+import com.muzrc.mtklauncher.model.AppUsageRecord
 import com.muzrc.mtklauncher.security.PinSecurity
+import org.json.JSONObject
 
 class LauncherPrefs(context: Context) {
 
@@ -173,6 +177,200 @@ class LauncherPrefs(context: Context) {
         return true
     }
 
+    // --------------------------------------------------------
+    // FASA 9A: HAD MASA PER-APP (SIMPANAN RINGAN JSON)
+    // --------------------------------------------------------
+
+    fun getAllAppLimitConfigs(): Map<String, AppLimitConfig> {
+        val raw = prefs.getString(KEY_APP_LIMIT_CONFIGS, null) ?: return emptyMap()
+        if (raw.isBlank()) return emptyMap()
+        val result = LinkedHashMap<String, AppLimitConfig>()
+        try {
+            val root = JSONObject(raw)
+            val keys = root.keys()
+            while (keys.hasNext()) {
+                val pkg = keys.next().trim()
+                if (pkg.isEmpty()) continue
+                val obj = root.optJSONObject(pkg) ?: continue
+                val sessionMin = obj.optInt("s", 0).coerceIn(0, MAX_APP_SESSION_MINUTES)
+                val cooldownMin = obj.optInt("c", 0).coerceIn(0, MAX_APP_COOLDOWN_MINUTES)
+                val dailyMin = obj.optInt("d", 0).coerceIn(0, MAX_APP_DAILY_MINUTES)
+                val cfg = AppLimitConfig(
+                    packageName = pkg,
+                    sessionLimitMinutes = sessionMin,
+                    cooldownMinutes = cooldownMin,
+                    dailyLimitMinutes = dailyMin
+                )
+                if (cfg.hasAnyLimit()) {
+                    result[pkg] = cfg
+                }
+            }
+        } catch (_: Exception) {
+        }
+        return result
+    }
+
+    fun getAppLimitConfig(packageName: String): AppLimitConfig? {
+        if (packageName.isBlank()) return null
+        return getAllAppLimitConfigs()[packageName]
+    }
+
+    fun saveAppLimitConfig(config: AppLimitConfig) {
+        val pkg = config.packageName.trim()
+        if (pkg.isEmpty()) return
+        val current = LinkedHashMap(getAllAppLimitConfigs())
+        val normalized = AppLimitConfig(
+            packageName = pkg,
+            sessionLimitMinutes = config.sessionLimitMinutes.coerceIn(0, MAX_APP_SESSION_MINUTES),
+            cooldownMinutes = config.cooldownMinutes.coerceIn(0, MAX_APP_COOLDOWN_MINUTES),
+            dailyLimitMinutes = config.dailyLimitMinutes.coerceIn(0, MAX_APP_DAILY_MINUTES)
+        )
+        if (normalized.hasAnyLimit()) {
+            current[pkg] = normalized
+        } else {
+            current.remove(pkg)
+        }
+        persistAppLimitConfigs(current)
+    }
+
+    fun removeAppLimitConfig(packageName: String) {
+        val pkg = packageName.trim()
+        if (pkg.isEmpty()) return
+        val current = LinkedHashMap(getAllAppLimitConfigs())
+        if (current.remove(pkg) != null) {
+            persistAppLimitConfigs(current)
+        }
+    }
+
+    private fun persistAppLimitConfigs(map: Map<String, AppLimitConfig>) {
+        if (map.isEmpty()) {
+            prefs.edit().remove(KEY_APP_LIMIT_CONFIGS).apply()
+            return
+        }
+        val root = JSONObject()
+        for ((pkg, cfg) in map) {
+            if (!cfg.hasAnyLimit()) continue
+            val obj = JSONObject().apply {
+                put("s", cfg.sessionLimitMinutes)
+                put("c", cfg.cooldownMinutes)
+                put("d", cfg.dailyLimitMinutes)
+            }
+            root.put(pkg, obj)
+        }
+        prefs.edit().putString(KEY_APP_LIMIT_CONFIGS, root.toString()).apply()
+    }
+
+    fun getAllAppUsageRecords(): Map<String, AppUsageRecord> {
+        val raw = prefs.getString(KEY_APP_USAGE_RECORDS, null) ?: return emptyMap()
+        if (raw.isBlank()) return emptyMap()
+        val result = LinkedHashMap<String, AppUsageRecord>()
+        try {
+            val root = JSONObject(raw)
+            val keys = root.keys()
+            while (keys.hasNext()) {
+                val pkg = keys.next().trim()
+                if (pkg.isEmpty()) continue
+                val obj = root.optJSONObject(pkg) ?: continue
+                val dayKey = obj.optString("k", "").trim()
+                if (dayKey.isEmpty()) continue
+                result[pkg] = AppUsageRecord(
+                    dayKey = dayKey,
+                    dailyUsedMs = obj.optLong("du", 0L).coerceAtLeast(0L),
+                    sessionUsedMs = obj.optLong("su", 0L).coerceAtLeast(0L),
+                    lastUsedWallMs = obj.optLong("lu", 0L).coerceAtLeast(0L),
+                    cooldownUntilWallMs = obj.optLong("cu", 0L).coerceAtLeast(0L)
+                )
+            }
+        } catch (_: Exception) {
+        }
+        return result
+    }
+
+    fun getAppUsageRecord(packageName: String): AppUsageRecord? {
+        if (packageName.isBlank()) return null
+        return getAllAppUsageRecords()[packageName]
+    }
+
+    fun saveAppUsageRecord(packageName: String, record: AppUsageRecord) {
+        val pkg = packageName.trim()
+        if (pkg.isEmpty()) return
+        val current = LinkedHashMap(getAllAppUsageRecords())
+        current[pkg] = record
+        persistAppUsageRecords(current)
+    }
+
+    fun removeAppUsageRecord(packageName: String) {
+        val pkg = packageName.trim()
+        if (pkg.isEmpty()) return
+        val current = LinkedHashMap(getAllAppUsageRecords())
+        if (current.remove(pkg) != null) {
+            persistAppUsageRecords(current)
+        }
+    }
+
+    private fun persistAppUsageRecords(map: Map<String, AppUsageRecord>) {
+        if (map.isEmpty()) {
+            prefs.edit().remove(KEY_APP_USAGE_RECORDS).apply()
+            return
+        }
+        val root = JSONObject()
+        for ((pkg, rec) in map) {
+            val obj = JSONObject().apply {
+                put("k", rec.dayKey)
+                put("du", rec.dailyUsedMs.coerceAtLeast(0L))
+                put("su", rec.sessionUsedMs.coerceAtLeast(0L))
+                put("lu", rec.lastUsedWallMs.coerceAtLeast(0L))
+                put("cu", rec.cooldownUntilWallMs.coerceAtLeast(0L))
+            }
+            root.put(pkg, obj)
+        }
+        prefs.edit().putString(KEY_APP_USAGE_RECORDS, root.toString()).apply()
+    }
+
+    fun getActiveAppSession(): ActiveAppSession? {
+        val raw = prefs.getString(KEY_ACTIVE_APP_SESSION, null) ?: return null
+        if (raw.isBlank()) return null
+        return try {
+            val obj = JSONObject(raw)
+            val pkg = obj.optString("p", "").trim()
+            if (pkg.isEmpty()) return null
+            ActiveAppSession(
+                packageName = pkg,
+                startedElapsedMs = obj.optLong("se", 0L),
+                startedWallMs = obj.optLong("sw", 0L),
+                isPaused = obj.optBoolean("pa", false)
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun saveActiveAppSession(session: ActiveAppSession) {
+        val obj = JSONObject().apply {
+            put("p", session.packageName)
+            put("se", session.startedElapsedMs)
+            put("sw", session.startedWallMs)
+            put("pa", session.isPaused)
+        }
+        prefs.edit().putString(KEY_ACTIVE_APP_SESSION, obj.toString()).apply()
+    }
+
+    fun clearActiveAppSession() {
+        prefs.edit().remove(KEY_ACTIVE_APP_SESSION).apply()
+    }
+
+    fun getSuspendedLimitPackages(): Set<String> {
+        return prefs.getStringSet(KEY_SUSPENDED_LIMIT_PACKAGES, null)?.toSet() ?: emptySet()
+    }
+
+    fun setSuspendedLimitPackages(packages: Set<String>) {
+        if (packages.isEmpty()) {
+            prefs.edit().remove(KEY_SUSPENDED_LIMIT_PACKAGES).apply()
+        } else {
+            prefs.edit().putStringSet(KEY_SUSPENDED_LIMIT_PACKAGES, packages.toSet()).apply()
+        }
+    }
+
     fun syncDirectBootMirror() {
         dpPrefs?.edit()
             ?.putBoolean(KEY_STATUS_BAR_LOCKED, isStatusBarLocked)
@@ -327,6 +525,11 @@ class LauncherPrefs(context: Context) {
         private const val KEY_TEST_BREAK_START_MILLIS = "eye_break_test_start_millis"
         private const val KEY_TEST_BREAK_END_MILLIS = "eye_break_test_end_millis"
 
+        private const val KEY_APP_LIMIT_CONFIGS = "app_limit_configs_json"
+        private const val KEY_APP_USAGE_RECORDS = "app_limit_usage_json"
+        private const val KEY_ACTIVE_APP_SESSION = "app_limit_active_session_json"
+        private const val KEY_SUSPENDED_LIMIT_PACKAGES = "app_limit_suspended_packages"
+
         private const val KEY_WHITELIST = "whitelisted_packages"
         private const val KEY_PIN_HASH = "admin_pin_hash"
         private const val KEY_PIN_SALT = "admin_pin_salt"
@@ -358,6 +561,10 @@ class LauncherPrefs(context: Context) {
         const val MAX_BREAK_WORK_MINUTES = 240
         const val MIN_BREAK_REST_MINUTES = 1
         const val MAX_BREAK_REST_MINUTES = 60
+
+        const val MAX_APP_SESSION_MINUTES = 240
+        const val MAX_APP_COOLDOWN_MINUTES = 180
+        const val MAX_APP_DAILY_MINUTES = 720
 
         private const val MAX_TEST_BREAK_FUTURE_GUARD_MS = 120_000L
 

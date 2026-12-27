@@ -31,6 +31,10 @@ import androidx.recyclerview.widget.GridLayoutManager
 import com.muzrc.mtklauncher.data.AppRepository
 import com.muzrc.mtklauncher.data.LauncherPrefs
 import com.muzrc.mtklauncher.databinding.ActivityMainBinding
+import com.muzrc.mtklauncher.model.AppBlockReason
+import com.muzrc.mtklauncher.model.AppItem
+import com.muzrc.mtklauncher.model.AppLimitStatus
+import com.muzrc.mtklauncher.security.AppLimitManager
 import com.muzrc.mtklauncher.security.BreakSoundPlayer
 import com.muzrc.mtklauncher.security.DeviceOwnerManager
 import com.muzrc.mtklauncher.security.ScheduleMode
@@ -63,9 +67,14 @@ class MainActivity : AppCompatActivity() {
     private var isClockTickerRunning = false
     private var isBatteryCharging = false
     private var isNetworkCallbackRegistered = false
+    private var isScreenLimitReceiverRegistered = false
     private var currentScheduleMode: ScheduleMode? = null
     private var currentIsTestBreak = false
     private var hasLoadedApps = false
+    private var hasAnyLimitedApps = false
+    private var hasActiveCooldownApps = false
+    private var appLimitTickCounter = 0
+    private var lastBlockedPackages: Set<String> = emptySet()
     private var batteryPulseAnimator: ObjectAnimator? = null
 
     private val clockTickRunnable = object : Runnable {
@@ -73,6 +82,18 @@ class MainActivity : AppCompatActivity() {
             if (!isClockTickerRunning) return
             updateClockAndDate()
             refreshRestModeState(force = false, allowLiveTransitionSound = true)
+            if (currentScheduleMode == ScheduleMode.ALLOWED) {
+                if (hasActiveCooldownApps) {
+                    appLimitTickCounter = 0
+                    refreshAppLimitStatuses(forceSyncDeviceOwner = false)
+                } else if (hasAnyLimitedApps) {
+                    appLimitTickCounter++
+                    if (appLimitTickCounter >= 30) {
+                        appLimitTickCounter = 0
+                        refreshAppLimitStatuses(forceSyncDeviceOwner = false)
+                    }
+                }
+            }
             val delayMs = 1000L - (System.currentTimeMillis() % 1000L)
             clockHandler.postDelayed(this, if (delayMs < 50L) 1000L else delayMs)
         }
@@ -101,6 +122,50 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // Didaftar dari onCreate hingga onDestroy supaya jeda skrin padam tetap tepat semasa app budak dibuka
+    private val screenAndLimitReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> {
+                    AppLimitManager.onScreenOff(this@MainActivity, prefs)
+                }
+
+                Intent.ACTION_SCREEN_ON -> {
+                    val blocked = AppLimitManager.onScreenOn(
+                        this@MainActivity,
+                        prefs,
+                        isLauncherInForeground = isActivityResumed
+                    )
+                    if (isActivityResumed) {
+                        refreshAppLimitStatuses(forceSyncDeviceOwner = false)
+                    } else if (blocked != null && blocked.isBlocked && !AdminActivity.isAdminVisible) {
+                        FloatingHomeOverlay.hide(this@MainActivity)
+                        val homeIntent = Intent(this@MainActivity, MainActivity::class.java).apply {
+                            addFlags(
+                                Intent.FLAG_ACTIVITY_NEW_TASK or
+                                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+                            )
+                            putExtra(AppLimitManager.EXTRA_PACKAGE_NAME, blocked.packageName)
+                            putExtra(AppLimitManager.EXTRA_BLOCK_REASON, blocked.blockReason.name)
+                        }
+                        try {
+                            startActivity(homeIntent)
+                        } catch (_: Exception) {
+                        }
+                    }
+                }
+
+                AppLimitManager.ACTION_APP_LIMIT_STATE_CHANGED -> {
+                    if (isActivityResumed) {
+                        refreshAppLimitStatuses(forceSyncDeviceOwner = false)
+                    }
+                }
+            }
+        }
+    }
+
     private val timeAndBatteryReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
@@ -110,13 +175,17 @@ class MainActivity : AppCompatActivity() {
                     dateFormat.timeZone = tz
                     updateClockAndDate()
                     UsageScheduleManager.scheduleNextAlarms(this@MainActivity, prefs)
+                    AppLimitManager.onDeviceBootOrTimeChanged(this@MainActivity, prefs)
                     refreshRestModeState(force = true, allowLiveTransitionSound = false)
+                    refreshAppLimitStatuses(forceSyncDeviceOwner = false)
                 }
 
                 Intent.ACTION_TIME_CHANGED -> {
                     updateClockAndDate()
                     UsageScheduleManager.scheduleNextAlarms(this@MainActivity, prefs)
+                    AppLimitManager.onDeviceBootOrTimeChanged(this@MainActivity, prefs)
                     refreshRestModeState(force = true, allowLiveTransitionSound = false)
+                    refreshAppLimitStatuses(forceSyncDeviceOwner = false)
                 }
 
                 Intent.ACTION_TIME_TICK,
@@ -124,6 +193,7 @@ class MainActivity : AppCompatActivity() {
                 UsageScheduleManager.ACTION_SCHEDULE_STATE_CHANGED -> {
                     updateClockAndDate()
                     refreshRestModeState(force = true, allowLiveTransitionSound = true)
+                    refreshAppLimitStatuses(forceSyncDeviceOwner = intent.action == Intent.ACTION_DATE_CHANGED)
                 }
 
                 Intent.ACTION_BATTERY_CHANGED -> updateBatteryStatus(intent)
@@ -158,24 +228,30 @@ class MainActivity : AppCompatActivity() {
         setupGrid()
         setupSecretAdminTrigger()
         setupTestBreakSkipButton()
+        registerScreenAndLimitReceiver()
         applyOrientationLock()
         applyTheme()
         applyImmersiveMode()
         DeviceOwnerManager.syncPoliciesIfDeviceOwner(this, prefs)
         UsageScheduleManager.scheduleNextAlarms(this, prefs)
+        AppLimitManager.onReturnedToLauncher(this, prefs)
         updateClockAndDate()
         updateWifiStatus()
         refreshBatteryOnce()
         loadApps()
         refreshRestModeState(force = true, allowLiveTransitionSound = false)
         handleScheduleIntent(intent)
+        handleAppLimitIntent(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        AppLimitManager.onReturnedToLauncher(this, prefs)
         refreshRestModeState(force = true, allowLiveTransitionSound = false)
+        refreshAppLimitStatuses(forceSyncDeviceOwner = false)
         handleScheduleIntent(intent)
+        handleAppLimitIntent(intent)
     }
 
     override fun onStart() {
@@ -200,6 +276,7 @@ class MainActivity : AppCompatActivity() {
         isActivityResumed = true
         isOpeningAdmin = false
         FloatingHomeOverlay.hide(this)
+        AppLimitManager.onReturnedToLauncher(this, prefs)
         applyOrientationLock()
         applyGridColumnCount(resources.configuration)
         applyTheme()
@@ -217,6 +294,7 @@ class MainActivity : AppCompatActivity() {
             startBatteryChargingAnimation()
         }
         handleScheduleIntent(intent)
+        handleAppLimitIntent(intent)
     }
 
     override fun onPause() {
@@ -229,6 +307,7 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         stopClockTicker()
         stopBatteryChargingAnimation()
+        unregisterScreenAndLimitReceiver()
         super.onDestroy()
     }
 
@@ -254,6 +333,74 @@ class MainActivity : AppCompatActivity() {
                 Toast.LENGTH_SHORT
             ).show()
             refreshRestModeState(force = true, allowLiveTransitionSound = false)
+        }
+    }
+
+    private fun handleAppLimitIntent(sourceIntent: Intent?) {
+        if (sourceIntent == null) return
+        val pkg = sourceIntent.getStringExtra(AppLimitManager.EXTRA_PACKAGE_NAME) ?: return
+        val reasonName = sourceIntent.getStringExtra(AppLimitManager.EXTRA_BLOCK_REASON).orEmpty()
+        val shouldPlaySound = sourceIntent.getBooleanExtra(AppLimitManager.EXTRA_PLAY_LIMIT_SOUND, false)
+
+        sourceIntent.removeExtra(AppLimitManager.EXTRA_PACKAGE_NAME)
+        sourceIntent.removeExtra(AppLimitManager.EXTRA_BLOCK_REASON)
+        sourceIntent.removeExtra(AppLimitManager.EXTRA_PLAY_LIMIT_SOUND)
+
+        if (shouldPlaySound && prefs.isEyeBreakSoundEnabled) {
+            BreakSoundPlayer.playOnceForBreak(this, System.currentTimeMillis())
+        }
+
+        val appLabel = resolveAppLabel(pkg)
+        val status = AppLimitManager.evaluateAppStatus(prefs, pkg)
+        val reason = try {
+            AppBlockReason.valueOf(reasonName)
+        } catch (_: Exception) {
+            status?.blockReason ?: AppBlockReason.NONE
+        }
+
+        val toastMsg = when (reason) {
+            AppBlockReason.DAILY_LIMIT -> getString(R.string.app_limit_reached_daily_toast, appLabel)
+            AppBlockReason.COOLDOWN -> {
+                val cdText = if (status != null && status.cooldownRemainingMs > 0L) {
+                    UsageScheduleManager.formatCountdown(status.cooldownRemainingMs)
+                } else {
+                    val mins = prefs.getAppLimitConfig(pkg)?.cooldownMinutes ?: 0
+                    UsageScheduleManager.formatCountdown(mins * 60_000L)
+                }
+                getString(R.string.app_limit_reached_session_toast, appLabel, cdText)
+            }
+            AppBlockReason.NONE -> null
+        }
+
+        if (!toastMsg.isNullOrBlank()) {
+            Toast.makeText(this, toastMsg, Toast.LENGTH_LONG).show()
+        }
+        refreshAppLimitStatuses(forceSyncDeviceOwner = false)
+    }
+
+    private fun resolveAppLabel(packageName: String): String {
+        return try {
+            val info = packageManager.getApplicationInfo(packageName, 0)
+            packageManager.getApplicationLabel(info)?.toString()?.trim().orEmpty().ifEmpty { packageName }
+        } catch (_: Exception) {
+            packageName
+        }
+    }
+
+    private fun showBlockedAppToast(app: AppItem, status: AppLimitStatus) {
+        val msg = when (status.blockReason) {
+            AppBlockReason.DAILY_LIMIT ->
+                getString(R.string.app_limit_blocked_daily_toast, app.label)
+            AppBlockReason.COOLDOWN ->
+                getString(
+                    R.string.app_limit_blocked_cooldown_toast,
+                    app.label,
+                    UsageScheduleManager.formatCountdown(status.cooldownRemainingMs)
+                )
+            AppBlockReason.NONE -> null
+        }
+        if (!msg.isNullOrBlank()) {
+            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -376,6 +523,27 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun refreshAppLimitStatuses(forceSyncDeviceOwner: Boolean) {
+        if (forceSyncDeviceOwner) {
+            AppLimitManager.syncAllLimitsAndAlarms(this, prefs)
+        }
+        val statuses = AppLimitManager.evaluateAllStatuses(prefs)
+        val nowBlockedPackages = statuses.values
+            .filter { it.isBlocked }
+            .map { it.packageName }
+            .toSet()
+
+        // Jika ada aplikasi yang baru tamat tempoh rehat / masuk hari baharu, nyahgantung serta-merta
+        if (!forceSyncDeviceOwner && (lastBlockedPackages - nowBlockedPackages).isNotEmpty()) {
+            AppLimitManager.syncAllLimitsAndAlarms(this, prefs)
+        }
+
+        lastBlockedPackages = nowBlockedPackages
+        hasAnyLimitedApps = statuses.isNotEmpty()
+        hasActiveCooldownApps = statuses.values.any { it.blockReason == AppBlockReason.COOLDOWN }
+        adapter.updateLimitStatuses(statuses)
+    }
+
     private fun updateAppListVisibility(hasApps: Boolean) {
         if (currentScheduleMode != null && currentScheduleMode != ScheduleMode.ALLOWED) {
             binding.rvApps.visibility = View.GONE
@@ -443,8 +611,22 @@ class MainActivity : AppCompatActivity() {
                 refreshRestModeState(force = true, allowLiveTransitionSound = false)
                 return@AppGridAdapter
             }
+
+            val limitStatus = AppLimitManager.evaluateAppStatus(prefs, app.packageName)
+            if (limitStatus != null && limitStatus.isBlocked) {
+                showBlockedAppToast(app, limitStatus)
+                refreshAppLimitStatuses(forceSyncDeviceOwner = true)
+                return@AppGridAdapter
+            }
+
+            // Pastikan pakej dinyahgantung dahulu jika baru sahaja lepas tempoh rehat
+            if (app.packageName in prefs.getSuspendedLimitPackages()) {
+                AppLimitManager.syncAllLimitsAndAlarms(this, prefs)
+            }
+
             val ok = repository.launchApp(app.packageName)
             if (ok) {
+                AppLimitManager.onAppLaunched(this, prefs, app.packageName)
                 if (prefs.isFloatingHomeEnabled && FloatingHomeOverlay.canDrawOverlays(this)) {
                     FloatingHomeOverlay.show(this, prefs.isDarkTheme)
                 }
@@ -599,7 +781,14 @@ class MainActivity : AppCompatActivity() {
     private fun loadApps() {
         val apps = repository.loadAllowedApps()
         val spanCount = calculateSpanCount(resources.configuration)
-        adapter.submitList(apps, prefs.isDarkTheme, spanCount)
+        val statuses = AppLimitManager.evaluateAllStatuses(prefs)
+        lastBlockedPackages = statuses.values
+            .filter { it.isBlocked }
+            .map { it.packageName }
+            .toSet()
+        hasAnyLimitedApps = statuses.isNotEmpty()
+        hasActiveCooldownApps = statuses.values.any { it.blockReason == AppBlockReason.COOLDOWN }
+        adapter.submitList(apps, prefs.isDarkTheme, spanCount, statuses)
         hasLoadedApps = true
         updateAppListVisibility(apps.isNotEmpty())
     }
@@ -737,6 +926,36 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {
         } finally {
             isNetworkCallbackRegistered = false
+        }
+    }
+
+    private fun registerScreenAndLimitReceiver() {
+        if (isScreenLimitReceiverRegistered) return
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(AppLimitManager.ACTION_APP_LIMIT_STATE_CHANGED)
+        }
+        try {
+            ContextCompat.registerReceiver(
+                this,
+                screenAndLimitReceiver,
+                filter,
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+            isScreenLimitReceiverRegistered = true
+        } catch (_: Exception) {
+            isScreenLimitReceiverRegistered = false
+        }
+    }
+
+    private fun unregisterScreenAndLimitReceiver() {
+        if (!isScreenLimitReceiverRegistered) return
+        try {
+            unregisterReceiver(screenAndLimitReceiver)
+        } catch (_: Exception) {
+        } finally {
+            isScreenLimitReceiverRegistered = false
         }
     }
 

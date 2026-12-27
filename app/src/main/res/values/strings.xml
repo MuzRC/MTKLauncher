@@ -21,6 +21,41 @@
     <string name="eye_break_message_with_resume_fmt">%1$s\n\nBoleh digunakan semula pada jam %2$s.</string>
     <string name="eye_break_btn_skip_test">Langkau Ujian</string>
 
+    <!-- Had Masa Per-App (Fasa 9B) -->
+    <string name="app_limit_badge_mins_fmt">%1$dm lagi</string>
+    <string name="app_limit_badge_hours_fmt">%1$dj lagi</string>
+    <string name="app_limit_badge_hours_mins_fmt">%1$dj %2$dm lagi</string>
+    <string name="app_limit_badge_under_min">&lt;1m lagi</string>
+    <string name="app_limit_badge_cooldown_fmt">Rehat %1$s</string>
+    <string name="app_limit_badge_daily_done">Tamat hari ini</string>
+    <string name="app_limit_reached_session_toast">%1$s: masa sesi tamat. Rehat %2$s dahulu.</string>
+    <string name="app_limit_reached_daily_toast">%1$s: had harian telah tamat untuk hari ini.</string>
+    <string name="app_limit_blocked_cooldown_toast">%1$s sedang dalam waktu rehat (%2$s lagi).</string>
+    <string name="app_limit_blocked_daily_toast">%1$s sudah mencapai had harian. Boleh dibuka semula esok.</string>
+    <string name="admin_app_limit_btn">Had Masa</string>
+    <string name="admin_app_limit_part_session">Sesi %1$dm</string>
+    <string name="admin_app_limit_part_cooldown">Rehat %1$dm</string>
+    <string name="admin_app_limit_part_daily">Hari %1$dm</string>
+    <string name="admin_app_limit_part_used">Guna %1$dm</string>
+    <string name="app_limit_dialog_title_fmt">Had Masa: %1$s</string>
+    <string name="app_limit_dialog_hint">Tetapkan 0 untuk tanpa had. Hanya memberi kesan kepada aplikasi ini sahaja.</string>
+    <string name="app_limit_dialog_status_used">Digunakan hari ini: %1$d minit. Tetapkan 0 untuk tanpa had.</string>
+    <string name="app_limit_dialog_status_cooldown">Digunakan hari ini: %1$d minit • Sedang rehat (%2$s lagi).</string>
+    <string name="app_limit_dialog_status_daily_done">Digunakan hari ini: %1$d minit • Had harian tamat.</string>
+    <string name="app_limit_dialog_session_label">Had 1 Sesi (minit, 0 = tanpa had, maks %1$d):</string>
+    <string name="app_limit_dialog_cooldown_label">Masa Rehat Selepas Sesi (minit, 0 = tiada, maks %1$d):</string>
+    <string name="app_limit_dialog_daily_label">Had Harian (minit, 0 = tanpa had, maks %1$d):</string>
+    <string name="app_limit_btn_save">Simpan</string>
+    <string name="app_limit_btn_reset_today">Reset Hari Ini</string>
+    <string name="app_limit_btn_remove">Buang Had</string>
+    <string name="app_limit_saved_toast">Had masa untuk %1$s berjaya disimpan.</string>
+    <string name="app_limit_removed_toast">Had masa untuk %1$s telah dibuang.</string>
+    <string name="app_limit_reset_toast">Penggunaan &amp; rehat hari ini untuk %1$s telah direset.</string>
+    <string name="app_limit_err_range_session">Had 1 Sesi mestilah antara 0 hingga %1$d minit.</string>
+    <string name="app_limit_err_range_cooldown">Masa Rehat mestilah antara 0 hingga %1$d minit.</string>
+    <string name="app_limit_err_range_daily">Had Harian mestilah antara 0 hingga %1$d minit.</string>
+    <string name="app_limit_err_cooldown_needs_session">Masa Rehat memerlukan Had 1 Sesi lebih daripada 0 minit.</string>
+
     <!-- PIN Gate -->
     <string name="pin_setup_title">Cipta PIN Admin</string>
     <string name="pin_setup_subtitle">Masukkan 4 hingga 6 digit PIN untuk kawalan ibu bapa</string>

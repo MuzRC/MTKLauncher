@@ -18,6 +18,8 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -28,6 +30,10 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import com.muzrc.mtklauncher.data.AppRepository
 import com.muzrc.mtklauncher.data.LauncherPrefs
 import com.muzrc.mtklauncher.databinding.ActivityAdminBinding
+import com.muzrc.mtklauncher.model.AppBlockReason
+import com.muzrc.mtklauncher.model.AppItem
+import com.muzrc.mtklauncher.model.AppLimitConfig
+import com.muzrc.mtklauncher.security.AppLimitManager
 import com.muzrc.mtklauncher.security.BreakSoundPlayer
 import com.muzrc.mtklauncher.security.DeviceOwnerManager
 import com.muzrc.mtklauncher.security.UsageScheduleManager
@@ -78,6 +84,7 @@ class AdminActivity : AppCompatActivity() {
         // Pastikan Mod Lock Task & butang terapung dilepaskan semasa berada dalam Panel Admin
         FloatingHomeOverlay.hide(this)
         DeviceOwnerManager.stopLockTaskSafe(this)
+        AppLimitManager.onReturnedToLauncher(this, prefs)
 
         applyOrientationSetting()
         setupUpdaterSection()
@@ -101,6 +108,7 @@ class AdminActivity : AppCompatActivity() {
         isAdminVisible = true
         FloatingHomeOverlay.hide(this)
         DeviceOwnerManager.stopLockTaskSafe(this)
+        AppLimitManager.syncAllLimitsAndAlarms(this, prefs)
 
         if (waitingOverlayPermission) {
             waitingOverlayPermission = false
@@ -124,6 +132,7 @@ class AdminActivity : AppCompatActivity() {
         refreshSavedApkState()
         refreshDeviceOwnerUi()
         refreshFloatingAndScheduleUi()
+        refreshAdminAppLimits()
 
         val waiting = waitingInstallPermissionApk
         if (waiting != null && ApkInstaller.canRequestPackageInstalls(this)) {
@@ -295,6 +304,7 @@ class AdminActivity : AppCompatActivity() {
                 val released = DeviceOwnerManager.releaseDeviceOwner(this, prefs)
                 refreshDeviceOwnerUi()
                 refreshFloatingAndScheduleUi()
+                refreshAdminAppLimits()
                 val msg = if (released) {
                     R.string.do_release_success
                 } else {
@@ -570,18 +580,23 @@ class AdminActivity : AppCompatActivity() {
         currentWhitelist.clear()
         currentWhitelist.addAll(prefs.getWhitelistedPackages())
 
-        appListAdapter = AdminAppListAdapter { pkg, allowed ->
-            if (allowed) {
-                currentWhitelist.add(pkg)
-            } else {
-                currentWhitelist.remove(pkg)
+        appListAdapter = AdminAppListAdapter(
+            onTogglePackage = { pkg, allowed ->
+                if (allowed) {
+                    currentWhitelist.add(pkg)
+                } else {
+                    currentWhitelist.remove(pkg)
+                }
+                prefs.setWhitelistedPackages(currentWhitelist)
+                if (DeviceOwnerManager.isDeviceOwner(this) && prefs.isRecentItemsLocked) {
+                    DeviceOwnerManager.syncLockTaskPackages(this, prefs)
+                }
+                updateAllowedCountText()
+            },
+            onConfigureLimit = { app ->
+                showAppLimitDialog(app)
             }
-            prefs.setWhitelistedPackages(currentWhitelist)
-            if (DeviceOwnerManager.isDeviceOwner(this) && prefs.isRecentItemsLocked) {
-                DeviceOwnerManager.syncLockTaskPackages(this, prefs)
-            }
-            updateAllowedCountText()
-        }
+        )
 
         binding.rvAdminApps.layoutManager = LinearLayoutManager(this)
         binding.rvAdminApps.adapter = appListAdapter
@@ -589,7 +604,9 @@ class AdminActivity : AppCompatActivity() {
         binding.rvAdminApps.itemAnimator = null
 
         val allApps = repository.loadAllLaunchableApps()
-        appListAdapter.submitData(allApps, currentWhitelist, prefs.isDarkTheme)
+        val configs = prefs.getAllAppLimitConfigs()
+        val statuses = AppLimitManager.evaluateAllStatuses(prefs)
+        appListAdapter.submitData(allApps, currentWhitelist, prefs.isDarkTheme, configs, statuses)
         updateAllowedCountText()
 
         binding.etSearchApps.addTextChangedListener(object : TextWatcher {
@@ -599,6 +616,214 @@ class AdminActivity : AppCompatActivity() {
             }
             override fun afterTextChanged(s: Editable?) = Unit
         })
+    }
+
+    private fun refreshAdminAppLimits() {
+        val configs = prefs.getAllAppLimitConfigs()
+        val statuses = AppLimitManager.evaluateAllStatuses(prefs)
+        appListAdapter.updateAppLimits(configs, statuses)
+    }
+
+    private fun showAppLimitDialog(app: AppItem) {
+        val existingCfg = prefs.getAppLimitConfig(app.packageName)
+        val status = AppLimitManager.evaluateAppStatus(prefs, app.packageName)
+
+        val pad = dpToPx(20)
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, dpToPx(12), pad, dpToPx(4))
+        }
+
+        val tvHint = TextView(this).apply {
+            textSize = 12f
+            text = when {
+                status == null -> getString(R.string.app_limit_dialog_hint)
+                status.blockReason == AppBlockReason.COOLDOWN -> getString(
+                    R.string.app_limit_dialog_status_cooldown,
+                    (status.dailyUsedMs / 60_000L).toInt(),
+                    UsageScheduleManager.formatCountdown(status.cooldownRemainingMs)
+                )
+                status.blockReason == AppBlockReason.DAILY_LIMIT -> getString(
+                    R.string.app_limit_dialog_status_daily_done,
+                    (status.dailyUsedMs / 60_000L).toInt()
+                )
+                else -> getString(
+                    R.string.app_limit_dialog_status_used,
+                    (status.dailyUsedMs / 60_000L).toInt()
+                )
+            }
+        }
+        body.addView(tvHint)
+
+        fun addNumberField(labelRes: Int, currentVal: Int, maxVal: Int): EditText {
+            val tv = TextView(this).apply {
+                text = getString(labelRes, maxVal)
+                textSize = 13f
+                setPadding(0, dpToPx(12), 0, dpToPx(2))
+            }
+            val et = EditText(this).apply {
+                inputType = InputType.TYPE_CLASS_NUMBER
+                setText(currentVal.toString())
+                setSelection(text.length)
+                hint = "0"
+            }
+            body.addView(tv)
+            body.addView(et)
+            return et
+        }
+
+        val etSession = addNumberField(
+            R.string.app_limit_dialog_session_label,
+            existingCfg?.sessionLimitMinutes ?: 0,
+            LauncherPrefs.MAX_APP_SESSION_MINUTES
+        )
+        val etCooldown = addNumberField(
+            R.string.app_limit_dialog_cooldown_label,
+            existingCfg?.cooldownMinutes ?: 0,
+            LauncherPrefs.MAX_APP_COOLDOWN_MINUTES
+        )
+        val etDaily = addNumberField(
+            R.string.app_limit_dialog_daily_label,
+            existingCfg?.dailyLimitMinutes ?: 0,
+            LauncherPrefs.MAX_APP_DAILY_MINUTES
+        )
+
+        var dialogRef: AlertDialog? = null
+
+        val hasExistingOrUsage = (existingCfg != null && existingCfg.hasAnyLimit()) ||
+            (status != null && (status.dailyUsedMs > 0L || status.isBlocked))
+        if (hasExistingOrUsage) {
+            val isDark = prefs.isDarkTheme
+            val secondaryBtnBg = if (isDark) R.drawable.bg_button_secondary_dark else R.drawable.bg_button_secondary_light
+            val primaryText = ContextCompat.getColor(
+                this,
+                if (isDark) R.color.dark_text_primary else R.color.light_text_primary
+            )
+
+            val actionRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, dpToPx(14), 0, dpToPx(4))
+            }
+
+            val btnReset = Button(this).apply {
+                text = getString(R.string.app_limit_btn_reset_today)
+                isAllCaps = false
+                textSize = 12f
+                setBackgroundResource(secondaryBtnBg)
+                setTextColor(primaryText)
+                layoutParams = LinearLayout.LayoutParams(0, dpToPx(40), 1f).apply {
+                    marginEnd = dpToPx(8)
+                }
+                setOnClickListener {
+                    AppLimitManager.resetAppUsageToday(this@AdminActivity, prefs, app.packageName)
+                    refreshAdminAppLimits()
+                    Toast.makeText(
+                        this@AdminActivity,
+                        getString(R.string.app_limit_reset_toast, app.label),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    dialogRef?.dismiss()
+                }
+            }
+
+            val btnRemove = Button(this).apply {
+                text = getString(R.string.app_limit_btn_remove)
+                isAllCaps = false
+                textSize = 12f
+                setBackgroundResource(R.drawable.bg_button_danger)
+                setTextColor(ContextCompat.getColor(this@AdminActivity, R.color.button_accent_text))
+                layoutParams = LinearLayout.LayoutParams(0, dpToPx(40), 1f)
+                setOnClickListener {
+                    AppLimitManager.saveAppLimitConfig(
+                        this@AdminActivity,
+                        prefs,
+                        AppLimitConfig(packageName = app.packageName)
+                    )
+                    refreshAdminAppLimits()
+                    Toast.makeText(
+                        this@AdminActivity,
+                        getString(R.string.app_limit_removed_toast, app.label),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    dialogRef?.dismiss()
+                }
+            }
+
+            actionRow.addView(btnReset)
+            actionRow.addView(btnRemove)
+            body.addView(actionRow)
+        }
+
+        val scroll = ScrollView(this).apply {
+            addView(body)
+        }
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(getString(R.string.app_limit_dialog_title_fmt, app.label))
+            .setView(scroll)
+            .setNegativeButton(R.string.btn_cancel, null)
+            .setPositiveButton(R.string.app_limit_btn_save, null)
+            .create()
+
+        dialogRef = dialog
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val sessionMin = etSession.text?.toString()?.trim().orEmpty().ifEmpty { "0" }.toIntOrNull()
+                val cooldownMin = etCooldown.text?.toString()?.trim().orEmpty().ifEmpty { "0" }.toIntOrNull()
+                val dailyMin = etDaily.text?.toString()?.trim().orEmpty().ifEmpty { "0" }.toIntOrNull()
+
+                if (sessionMin == null || sessionMin !in 0..LauncherPrefs.MAX_APP_SESSION_MINUTES) {
+                    Toast.makeText(
+                        this,
+                        getString(R.string.app_limit_err_range_session, LauncherPrefs.MAX_APP_SESSION_MINUTES),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    return@setOnClickListener
+                }
+                if (cooldownMin == null || cooldownMin !in 0..LauncherPrefs.MAX_APP_COOLDOWN_MINUTES) {
+                    Toast.makeText(
+                        this,
+                        getString(R.string.app_limit_err_range_cooldown, LauncherPrefs.MAX_APP_COOLDOWN_MINUTES),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    return@setOnClickListener
+                }
+                if (dailyMin == null || dailyMin !in 0..LauncherPrefs.MAX_APP_DAILY_MINUTES) {
+                    Toast.makeText(
+                        this,
+                        getString(R.string.app_limit_err_range_daily, LauncherPrefs.MAX_APP_DAILY_MINUTES),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    return@setOnClickListener
+                }
+                if (sessionMin == 0 && cooldownMin > 0) {
+                    Toast.makeText(
+                        this,
+                        getString(R.string.app_limit_err_cooldown_needs_session),
+                        Toast.LENGTH_LONG
+                    ).show()
+                    return@setOnClickListener
+                }
+
+                val newCfg = AppLimitConfig(
+                    packageName = app.packageName,
+                    sessionLimitMinutes = sessionMin,
+                    cooldownMinutes = cooldownMin,
+                    dailyLimitMinutes = dailyMin
+                )
+                AppLimitManager.saveAppLimitConfig(this, prefs, newCfg)
+                refreshAdminAppLimits()
+
+                val msg = if (newCfg.hasAnyLimit()) {
+                    getString(R.string.app_limit_saved_toast, app.label)
+                } else {
+                    getString(R.string.app_limit_removed_toast, app.label)
+                }
+                Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+                dialog.dismiss()
+            }
+        }
+        dialog.show()
     }
 
     private fun updateAllowedCountText() {

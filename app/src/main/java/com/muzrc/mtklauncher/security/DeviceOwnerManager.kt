@@ -30,6 +30,33 @@ object DeviceOwnerManager {
         }
     }
 
+    fun setPackageSuspended(context: Context, packageName: String, suspended: Boolean): Boolean {
+        val pkg = packageName.trim()
+        if (pkg.isEmpty() || pkg == context.packageName) return false
+        return setPackagesSuspended(context, listOf(pkg), suspended)
+    }
+
+    fun setPackagesSuspended(
+        context: Context,
+        packages: Collection<String>,
+        suspended: Boolean
+    ): Boolean {
+        if (!isDeviceOwner(context)) return false
+        val safeList = packages
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && it != context.packageName }
+            .distinct()
+        if (safeList.isEmpty()) return true
+        return try {
+            val dpm = getDpm(context)
+            val admin = getAdminComponent(context)
+            val failed = dpm.setPackagesSuspended(admin, safeList.toTypedArray(), suspended)
+            failed == null || failed.isEmpty()
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     fun setStatusBarLocked(context: Context, locked: Boolean): Boolean {
         if (!isDeviceOwner(context)) return false
         val dpm = getDpm(context)
@@ -201,6 +228,9 @@ object DeviceOwnerManager {
 
             FloatingHomeOverlay.hide(context)
             UsageScheduleManager.cancelAlarms(context)
+            UsageScheduleManager.cancelTestBreakAlarms(context)
+            // Buka semula semua app yang pernah digantung oleh Had Masa Per-App sebelum lepas Device Owner
+            AppLimitManager.releaseAllForDeviceOwnerExit(context, prefs)
 
             // Hentikan Mod Lock Task dahulu sebelum melepaskan polisi dan status Device Owner
             if (context is Activity) {

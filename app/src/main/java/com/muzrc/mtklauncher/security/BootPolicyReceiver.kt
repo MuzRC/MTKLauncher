@@ -29,6 +29,7 @@ class BootPolicyReceiver : BroadcastReceiver() {
                     prefs.syncDirectBootMirror()
                     DeviceOwnerManager.syncPoliciesIfDeviceOwner(appCtx, prefs)
                     UsageScheduleManager.scheduleNextAlarms(appCtx, prefs)
+                    AppLimitManager.onDeviceBootOrTimeChanged(appCtx, prefs)
                 } else {
                     DeviceOwnerManager.syncDirectBootPolicies(appCtx)
                 }

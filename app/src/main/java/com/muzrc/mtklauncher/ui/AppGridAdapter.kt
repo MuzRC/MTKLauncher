@@ -1,27 +1,48 @@
 package com.muzrc.mtklauncher.ui
 
+import android.content.Context
 import android.util.TypedValue
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.muzrc.mtklauncher.R
 import com.muzrc.mtklauncher.databinding.ItemAppCardBinding
+import com.muzrc.mtklauncher.model.AppBlockReason
 import com.muzrc.mtklauncher.model.AppItem
+import com.muzrc.mtklauncher.model.AppLimitStatus
+import com.muzrc.mtklauncher.security.UsageScheduleManager
 
 class AppGridAdapter(
     private val onAppClick: (AppItem) -> Unit
 ) : RecyclerView.Adapter<AppGridAdapter.AppViewHolder>() {
 
     private val items = ArrayList<AppItem>()
+    private val limitStatuses = HashMap<String, AppLimitStatus>()
     private var isDarkTheme: Boolean = true
     private var spanCount: Int = 4
 
-    fun submitList(newItems: List<AppItem>, darkTheme: Boolean, columns: Int = spanCount) {
+    fun submitList(
+        newItems: List<AppItem>,
+        darkTheme: Boolean,
+        columns: Int = spanCount,
+        statuses: Map<String, AppLimitStatus>? = null
+    ) {
         items.clear()
         items.addAll(newItems)
+        if (statuses != null) {
+            limitStatuses.clear()
+            limitStatuses.putAll(statuses)
+        }
         isDarkTheme = darkTheme
         spanCount = columns.coerceIn(2, 6)
+        notifyDataSetChanged()
+    }
+
+    fun updateLimitStatuses(statuses: Map<String, AppLimitStatus>) {
+        limitStatuses.clear()
+        limitStatuses.putAll(statuses)
         notifyDataSetChanged()
     }
 
@@ -50,16 +71,39 @@ class AppGridAdapter(
     }
 
     override fun onBindViewHolder(holder: AppViewHolder, position: Int) {
-        holder.bind(items[position], isDarkTheme, spanCount)
+        val item = items[position]
+        holder.bind(item, isDarkTheme, spanCount, limitStatuses[item.packageName])
     }
 
     override fun getItemCount(): Int = items.size
+
+    private fun formatRemainingBadge(context: Context, status: AppLimitStatus): String {
+        val effectiveRemMs = when {
+            status.sessionRemainingMs >= 0L && status.dailyRemainingMs >= 0L ->
+                minOf(status.sessionRemainingMs, status.dailyRemainingMs)
+            status.sessionRemainingMs >= 0L -> status.sessionRemainingMs
+            status.dailyRemainingMs >= 0L -> status.dailyRemainingMs
+            else -> -1L
+        }
+        if (effectiveRemMs < 0L) return ""
+        if (effectiveRemMs < 60_000L) {
+            return context.getString(R.string.app_limit_badge_under_min)
+        }
+        val totalMinutes = ((effectiveRemMs + 59_999L) / 60_000L).toInt()
+        val hours = totalMinutes / 60
+        val mins = totalMinutes % 60
+        return when {
+            hours > 0 && mins > 0 -> context.getString(R.string.app_limit_badge_hours_mins_fmt, hours, mins)
+            hours > 0 -> context.getString(R.string.app_limit_badge_hours_fmt, hours)
+            else -> context.getString(R.string.app_limit_badge_mins_fmt, mins)
+        }
+    }
 
     inner class AppViewHolder(
         private val binding: ItemAppCardBinding
     ) : RecyclerView.ViewHolder(binding.root) {
 
-        fun bind(item: AppItem, darkTheme: Boolean, columns: Int) {
+        fun bind(item: AppItem, darkTheme: Boolean, columns: Int, limitStatus: AppLimitStatus?) {
             val ctx = binding.root.context
             val density = ctx.resources.displayMetrics.density
             fun dp(value: Int): Int = (value * density).toInt()
@@ -72,6 +116,7 @@ class AppGridAdapter(
             val padBottomDp: Int
             val labelTopDp: Int
             val textSp: Float
+            val badgeSp: Float
 
             when {
                 columns <= 2 -> {
@@ -83,6 +128,7 @@ class AppGridAdapter(
                     padBottomDp = 18
                     labelTopDp = 14
                     textSp = 17f
+                    badgeSp = 13f
                 }
 
                 columns == 3 -> {
@@ -94,6 +140,7 @@ class AppGridAdapter(
                     padBottomDp = 16
                     labelTopDp = 12
                     textSp = 15f
+                    badgeSp = 12f
                 }
 
                 columns == 4 -> {
@@ -105,6 +152,7 @@ class AppGridAdapter(
                     padBottomDp = 14
                     labelTopDp = 10
                     textSp = 14f
+                    badgeSp = 11f
                 }
 
                 columns == 5 -> {
@@ -116,6 +164,7 @@ class AppGridAdapter(
                     padBottomDp = 12
                     labelTopDp = 8
                     textSp = 13f
+                    badgeSp = 10f
                 }
 
                 else -> {
@@ -127,6 +176,7 @@ class AppGridAdapter(
                     padBottomDp = 10
                     labelTopDp = 6
                     textSp = 12f
+                    badgeSp = 10f
                 }
             }
 
@@ -156,6 +206,7 @@ class AppGridAdapter(
                 binding.tvAppLabel.layoutParams = labelLp
             }
             binding.tvAppLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSp)
+            binding.tvAppLimitBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, badgeSp)
 
             binding.ivAppIcon.setImageDrawable(item.icon)
             binding.tvAppLabel.text = item.label
@@ -166,6 +217,46 @@ class AppGridAdapter(
             } else {
                 binding.cardContainer.setBackgroundResource(R.drawable.bg_card_light)
                 binding.tvAppLabel.setTextColor(ContextCompat.getColor(ctx, R.color.light_text_primary))
+            }
+
+            if (limitStatus == null || !limitStatus.config.hasAnyLimit()) {
+                binding.tvAppLimitBadge.visibility = View.GONE
+                binding.ivAppIcon.alpha = 1.0f
+                binding.tvAppLabel.alpha = 1.0f
+            } else {
+                binding.tvAppLimitBadge.visibility = View.VISIBLE
+                when (limitStatus.blockReason) {
+                    AppBlockReason.COOLDOWN -> {
+                        val cd = UsageScheduleManager.formatCountdown(limitStatus.cooldownRemainingMs)
+                        binding.tvAppLimitBadge.text = ctx.getString(R.string.app_limit_badge_cooldown_fmt, cd)
+                        binding.tvAppLimitBadge.setTextColor(ContextCompat.getColor(ctx, R.color.battery_mid))
+                        binding.ivAppIcon.alpha = 0.42f
+                        binding.tvAppLabel.alpha = 0.68f
+                    }
+
+                    AppBlockReason.DAILY_LIMIT -> {
+                        binding.tvAppLimitBadge.text = ctx.getString(R.string.app_limit_badge_daily_done)
+                        binding.tvAppLimitBadge.setTextColor(ContextCompat.getColor(ctx, R.color.danger_red))
+                        binding.ivAppIcon.alpha = 0.36f
+                        binding.tvAppLabel.alpha = 0.62f
+                    }
+
+                    AppBlockReason.NONE -> {
+                        val badgeText = formatRemainingBadge(ctx, limitStatus)
+                        if (badgeText.isEmpty()) {
+                            binding.tvAppLimitBadge.visibility = View.GONE
+                        } else {
+                            binding.tvAppLimitBadge.text = badgeText
+                            val accentColor = ContextCompat.getColor(
+                                ctx,
+                                if (darkTheme) R.color.dark_accent else R.color.light_accent
+                            )
+                            binding.tvAppLimitBadge.setTextColor(accentColor)
+                        }
+                        binding.ivAppIcon.alpha = 1.0f
+                        binding.tvAppLabel.alpha = 1.0f
+                    }
+                }
             }
 
             binding.cardContainer.setOnClickListener {

@@ -79,6 +79,11 @@
             android:enabled="true"
             android:exported="false" />
 
+        <receiver
+            android:name=".security.AppLimitAlarmReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
         <service
             android:name=".updater.ApkDownloadService"
             android:exported="false"
