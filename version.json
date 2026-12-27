@@ -1,6 +1,6 @@
 {
-  "latestVersion": "1.0.36",
-  "versionCode": 36,
-  "releaseNotes": "- Menambahbaik tetapan had masa harian untuk setiap aplikasi supaya berfungsi dengan lebih tepat.\n- Meningkatkan kestabilan aplikasi agar tidak terhenti sendiri dan berjalan dengan lebih lancar.",
-  "downloadUrl": "https://github.com/MuzRC/MTKLauncher/releases/download/v1.0.36/MTKLauncher-v1.0.36-signed.apk"
+  "latestVersion": "1.0.38",
+  "versionCode": 38,
+  "releaseNotes": "- Butang pintasan skrin utama kini tampil lebih kemas tanpa bingkai.\n- Anda kini boleh menyeret butang pintasan dengan bebas ke tengah skrin mengikut keselesaan.",
+  "downloadUrl": "https://github.com/MuzRC/MTKLauncher/releases/download/v1.0.38/MTKLauncher-v1.0.38-signed.apk"
 }
