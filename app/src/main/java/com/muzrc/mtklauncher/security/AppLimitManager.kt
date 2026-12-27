@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.SystemClock
+import android.provider.Settings
+import com.muzrc.mtklauncher.MainActivity
 import com.muzrc.mtklauncher.data.LauncherPrefs
 import com.muzrc.mtklauncher.model.ActiveAppSession
 import com.muzrc.mtklauncher.model.AppBlockReason
@@ -30,9 +32,14 @@ object AppLimitManager {
     private const val REQ_ALARM_SESSION_EXPIRE = 801
     private const val REQ_ALARM_COOLDOWN_END = 802
     private const val REQ_ALARM_MIDNIGHT_RESET = 803
+    private const val REQ_ALARM_SHOW_INTENT = 804
 
-    private const val EARLY_ALARM_SNAP_MS = 2_500L
+    private const val EARLY_ALARM_SNAP_MS = 5_000L
     private const val DEFAULT_ZERO_COOLDOWN_RESET_MS = 5 * 60_000L
+
+    // Tarikh sah minimum (2025-01-01 00:00:00 UTC) untuk elak jam boot MediaTek sebelum NTP memadam rekod harian
+    private const val MIN_VALID_WALL_CLOCK_MS = 1_735_689_600_000L
+    private const val CLOCK_BACKWARD_TOLERANCE_MS = 10 * 60_000L
 
     fun getTodayKey(nowWallMs: Long = System.currentTimeMillis()): String {
         val cal = Calendar.getInstance().apply { timeInMillis = nowWallMs }
@@ -45,6 +52,37 @@ object AppLimitManager {
         )
     }
 
+    private fun getCurrentBootCount(context: Context): Int {
+        return try {
+            Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
+        } catch (_: Exception) {
+            -1
+        }
+    }
+
+    private fun isClockReasonable(prefs: LauncherPrefs, rawWallMs: Long): Boolean {
+        if (rawWallMs < MIN_VALID_WALL_CLOCK_MS) return false
+        val lastValid = prefs.lastValidWallClockMs
+        if (lastValid > 0L && rawWallMs + CLOCK_BACKWARD_TOLERANCE_MS < lastValid) {
+            return false
+        }
+        return true
+    }
+
+    private fun resolveEffectiveWallClock(prefs: LauncherPrefs, rawWallMs: Long): Long {
+        val lastValid = prefs.lastValidWallClockMs
+        return if (isClockReasonable(prefs, rawWallMs)) {
+            if (rawWallMs > lastValid + 15_000L || lastValid == 0L) {
+                prefs.lastValidWallClockMs = rawWallMs
+            }
+            rawWallMs
+        } else if (lastValid > 0L) {
+            lastValid
+        } else {
+            rawWallMs
+        }
+    }
+
     @Synchronized
     fun evaluateAppStatus(
         prefs: LauncherPrefs,
@@ -55,7 +93,9 @@ object AppLimitManager {
         val allConfigs = prefs.getAllAppLimitConfigs()
         val config = allConfigs[packageName] ?: return null
         if (!config.hasAnyLimit()) return null
-        return evaluateAppStatusInternal(prefs, allConfigs, config, nowWallMs, nowElapsedMs)
+        val effectiveWall = resolveEffectiveWallClock(prefs, nowWallMs)
+        val clockReliable = isClockReasonable(prefs, nowWallMs)
+        return evaluateAppStatusInternal(prefs, allConfigs, config, effectiveWall, nowElapsedMs, clockReliable)
     }
 
     @Synchronized
@@ -66,10 +106,12 @@ object AppLimitManager {
     ): Map<String, AppLimitStatus> {
         val allConfigs = prefs.getAllAppLimitConfigs()
         if (allConfigs.isEmpty()) return emptyMap()
+        val effectiveWall = resolveEffectiveWallClock(prefs, nowWallMs)
+        val clockReliable = isClockReasonable(prefs, nowWallMs)
         val result = LinkedHashMap<String, AppLimitStatus>()
         for ((pkg, cfg) in allConfigs) {
             if (!cfg.hasAnyLimit()) continue
-            result[pkg] = evaluateAppStatusInternal(prefs, allConfigs, cfg, nowWallMs, nowElapsedMs)
+            result[pkg] = evaluateAppStatusInternal(prefs, allConfigs, cfg, effectiveWall, nowElapsedMs, clockReliable)
         }
         return result
     }
@@ -79,10 +121,11 @@ object AppLimitManager {
         allConfigs: Map<String, AppLimitConfig>,
         config: AppLimitConfig,
         nowWallMs: Long,
-        nowElapsedMs: Long
+        nowElapsedMs: Long,
+        clockReliable: Boolean
     ): AppLimitStatus {
         val packageName = config.packageName
-        val normalized = normalizeRecordForNow(prefs, config, nowWallMs)
+        val normalized = normalizeRecordForNow(prefs, config, nowWallMs, clockReliable)
         val active = prefs.getActiveAppSession()
 
         val liveAppDeltaMs = if (active != null && active.packageName == packageName && !active.isPaused) {
@@ -106,7 +149,7 @@ object AppLimitManager {
         val cooldownUntilWallMs: Long
 
         if (config.isEntertainmentGroup) {
-            val groupState = normalizeGroupStateForNow(prefs, allConfigs, nowWallMs)
+            val groupState = normalizeGroupStateForNow(prefs, allConfigs, nowWallMs, clockReliable)
             val isActiveEntertainment = active != null &&
                 !active.isPaused &&
                 allConfigs[active.packageName]?.isEntertainmentGroup == true
@@ -160,28 +203,31 @@ object AppLimitManager {
         packageName: String
     ): AppLimitStatus? {
         val appCtx = context.applicationContext
-        val nowWall = System.currentTimeMillis()
+        val rawNowWall = System.currentTimeMillis()
+        val nowWall = resolveEffectiveWallClock(prefs, rawNowWall)
+        val clockReliable = isClockReasonable(prefs, rawNowWall)
         val nowElapsed = SystemClock.elapsedRealtime()
+        val nowBootCount = getCurrentBootCount(appCtx)
 
         // Tutup sebarang sesi aktif aplikasi lain terlebih dahulu
-        flushAndEndActiveSession(appCtx, prefs, nowWall, nowElapsed)
+        flushAndEndActiveSession(appCtx, prefs, rawNowWall, nowWall, clockReliable, nowElapsed, nowBootCount)
 
         val allConfigs = prefs.getAllAppLimitConfigs()
         val config = allConfigs[packageName] ?: return null
         if (!config.hasAnyLimit()) return null
 
-        val status = evaluateAppStatusInternal(prefs, allConfigs, config, nowWall, nowElapsed)
+        val status = evaluateAppStatusInternal(prefs, allConfigs, config, nowWall, nowElapsed, clockReliable)
         if (status.isBlocked) {
-            syncAllLimitsAndAlarms(appCtx, prefs, nowWall)
+            syncAllLimitsAndAlarms(appCtx, prefs, rawNowWall, forceReapply = true)
             return status
         }
 
         val remainingForRunMs = computeNextExpiryDelayMs(status)
         val hasTimedCap = status.sessionRemainingMs >= 0L || status.dailyRemainingMs >= 0L
         if (hasTimedCap && remainingForRunMs <= 0L) {
-            enforceLimitReached(appCtx, prefs, allConfigs, config, nowWall)
-            syncAllLimitsAndAlarms(appCtx, prefs, nowWall)
-            return evaluateAppStatus(prefs, packageName, nowWall, nowElapsed)
+            enforceLimitReached(prefs, allConfigs, config, nowWall, clockReliable)
+            syncAllLimitsAndAlarms(appCtx, prefs, rawNowWall, forceReapply = true)
+            return evaluateAppStatus(prefs, packageName, rawNowWall, nowElapsed)
         }
 
         // Pastikan pakej tidak digantung sebelum dilancarkan
@@ -198,23 +244,28 @@ object AppLimitManager {
             startedWallMs = nowWall,
             isPaused = false
         )
-        prefs.saveActiveAppSession(session)
+        prefs.saveActiveAppSession(session, bootCount = nowBootCount)
         if (hasTimedCap && remainingForRunMs > 0L) {
-            scheduleSessionExpireAlarm(appCtx, packageName, nowWall + remainingForRunMs)
+            // Jadual berpandukan jam RTC semasa + baki ms supaya tepat walaupun jam boot baru selari
+            scheduleSessionExpireAlarm(appCtx, packageName, rawNowWall + remainingForRunMs)
         } else {
             cancelSessionExpireAlarm(appCtx)
         }
-        scheduleMaintenanceAlarms(appCtx, prefs, nowWall)
+        scheduleMaintenanceAlarms(appCtx, prefs, rawNowWall, nowWall)
         return status
     }
 
     @Synchronized
     fun onReturnedToLauncher(context: Context, prefs: LauncherPrefs) {
         val appCtx = context.applicationContext
-        val nowWall = System.currentTimeMillis()
+        val rawNowWall = System.currentTimeMillis()
+        val nowWall = resolveEffectiveWallClock(prefs, rawNowWall)
+        val clockReliable = isClockReasonable(prefs, rawNowWall)
         val nowElapsed = SystemClock.elapsedRealtime()
-        flushAndEndActiveSession(appCtx, prefs, nowWall, nowElapsed)
-        syncAllLimitsAndAlarms(appCtx, prefs, nowWall)
+        val nowBootCount = getCurrentBootCount(appCtx)
+
+        flushAndEndActiveSession(appCtx, prefs, rawNowWall, nowWall, clockReliable, nowElapsed, nowBootCount)
+        syncAllLimitsAndAlarms(appCtx, prefs, rawNowWall, forceReapply = true)
     }
 
     @Synchronized
@@ -223,8 +274,12 @@ object AppLimitManager {
         val active = prefs.getActiveAppSession() ?: return
         if (active.isPaused) return
 
-        val nowWall = System.currentTimeMillis()
+        val rawNowWall = System.currentTimeMillis()
+        val nowWall = resolveEffectiveWallClock(prefs, rawNowWall)
+        val clockReliable = isClockReasonable(prefs, rawNowWall)
         val nowElapsed = SystemClock.elapsedRealtime()
+        val nowBootCount = getCurrentBootCount(appCtx)
+
         val allConfigs = prefs.getAllAppLimitConfigs()
         val config = allConfigs[active.packageName]
         if (config == null || !config.hasAnyLimit()) {
@@ -233,20 +288,30 @@ object AppLimitManager {
             return
         }
 
-        val (record, groupState) = addElapsedToUsage(
+        val deltaMs = computeSessionDeltaMs(
             prefs = prefs,
             allConfigs = allConfigs,
             config = config,
-            startedElapsedMs = active.startedElapsedMs,
+            active = active,
             nowWallMs = nowWall,
-            nowElapsedMs = nowElapsed
+            clockReliable = clockReliable,
+            nowElapsedMs = nowElapsed,
+            nowBootCount = nowBootCount
+        )
+        val (record, groupState) = addDeltaToUsage(
+            prefs = prefs,
+            allConfigs = allConfigs,
+            config = config,
+            deltaMs = deltaMs,
+            nowWallMs = nowWall,
+            clockReliable = clockReliable
         )
         cancelSessionExpireAlarm(appCtx)
 
-        val reached = checkAndApplyReachedLimit(prefs, allConfigs, config, record, groupState, nowWall)
+        val reached = checkAndApplyReachedLimit(prefs, allConfigs, config, record, groupState, nowWall, clockReliable)
         if (reached != AppBlockReason.NONE) {
             prefs.clearActiveAppSession()
-            syncAllLimitsAndAlarms(appCtx, prefs, nowWall)
+            syncAllLimitsAndAlarms(appCtx, prefs, rawNowWall, forceReapply = true)
             broadcastStateChanged(appCtx)
         } else {
             // Jeda kiraan sesi semasa skrin padam supaya skrin gelap tidak memakan kuota budak
@@ -255,7 +320,8 @@ object AppLimitManager {
                     startedElapsedMs = nowElapsed,
                     startedWallMs = nowWall,
                     isPaused = true
-                )
+                ),
+                bootCount = nowBootCount
             )
         }
     }
@@ -267,8 +333,11 @@ object AppLimitManager {
         isLauncherInForeground: Boolean
     ): AppLimitStatus? {
         val appCtx = context.applicationContext
-        val nowWall = System.currentTimeMillis()
+        val rawNowWall = System.currentTimeMillis()
+        val nowWall = resolveEffectiveWallClock(prefs, rawNowWall)
+        val clockReliable = isClockReasonable(prefs, rawNowWall)
         val nowElapsed = SystemClock.elapsedRealtime()
+        val nowBootCount = getCurrentBootCount(appCtx)
 
         if (isLauncherInForeground) {
             onReturnedToLauncher(appCtx, prefs)
@@ -276,7 +345,7 @@ object AppLimitManager {
         }
 
         val active = prefs.getActiveAppSession() ?: run {
-            syncAllLimitsAndAlarms(appCtx, prefs, nowWall)
+            syncAllLimitsAndAlarms(appCtx, prefs, rawNowWall, forceReapply = false)
             return null
         }
         if (!active.isPaused) return null
@@ -289,11 +358,11 @@ object AppLimitManager {
             return null
         }
 
-        val status = evaluateAppStatusInternal(prefs, allConfigs, config, nowWall, nowElapsed)
+        val status = evaluateAppStatusInternal(prefs, allConfigs, config, nowWall, nowElapsed, clockReliable)
         if (status.isBlocked) {
             prefs.clearActiveAppSession()
             cancelSessionExpireAlarm(appCtx)
-            syncAllLimitsAndAlarms(appCtx, prefs, nowWall)
+            syncAllLimitsAndAlarms(appCtx, prefs, rawNowWall, forceReapply = true)
             return status
         }
 
@@ -301,9 +370,9 @@ object AppLimitManager {
         val remainingMs = computeNextExpiryDelayMs(status)
         if (hasTimedCap && remainingMs <= 0L) {
             prefs.clearActiveAppSession()
-            enforceLimitReached(appCtx, prefs, allConfigs, config, nowWall)
-            syncAllLimitsAndAlarms(appCtx, prefs, nowWall)
-            return evaluateAppStatus(prefs, active.packageName, nowWall, nowElapsed)
+            enforceLimitReached(prefs, allConfigs, config, nowWall, clockReliable)
+            syncAllLimitsAndAlarms(appCtx, prefs, rawNowWall, forceReapply = true)
+            return evaluateAppStatus(prefs, active.packageName, rawNowWall, nowElapsed)
         }
 
         prefs.saveActiveAppSession(
@@ -311,10 +380,11 @@ object AppLimitManager {
                 startedElapsedMs = nowElapsed,
                 startedWallMs = nowWall,
                 isPaused = false
-            )
+            ),
+            bootCount = nowBootCount
         )
         if (hasTimedCap && remainingMs > 0L) {
-            scheduleSessionExpireAlarm(appCtx, active.packageName, nowWall + remainingMs)
+            scheduleSessionExpireAlarm(appCtx, active.packageName, rawNowWall + remainingMs)
         }
         return null
     }
@@ -326,8 +396,11 @@ object AppLimitManager {
         packageName: String
     ): AppBlockReason {
         val appCtx = context.applicationContext
-        val nowWall = System.currentTimeMillis()
+        val rawNowWall = System.currentTimeMillis()
+        val nowWall = resolveEffectiveWallClock(prefs, rawNowWall)
+        val clockReliable = isClockReasonable(prefs, rawNowWall)
         val nowElapsed = SystemClock.elapsedRealtime()
+        val nowBootCount = getCurrentBootCount(appCtx)
 
         val active = prefs.getActiveAppSession() ?: return AppBlockReason.NONE
         if (active.packageName != packageName || active.isPaused) {
@@ -342,19 +415,39 @@ object AppLimitManager {
             return AppBlockReason.NONE
         }
 
-        var (record, groupState) = addElapsedToUsage(
+        val deltaMs = computeSessionDeltaMs(
             prefs = prefs,
             allConfigs = allConfigs,
             config = config,
-            startedElapsedMs = active.startedElapsedMs,
+            active = active,
             nowWallMs = nowWall,
-            nowElapsedMs = nowElapsed
+            clockReliable = clockReliable,
+            nowElapsedMs = nowElapsed,
+            nowBootCount = nowBootCount
+        )
+        var (record, groupState) = addDeltaToUsage(
+            prefs = prefs,
+            allConfigs = allConfigs,
+            config = config,
+            deltaMs = deltaMs,
+            nowWallMs = nowWall,
+            clockReliable = clockReliable
+        )
+
+        // Kemas kini titik mula sesi aktif SERTA-MERTA supaya penilaian baki tidak mengira delta dua kali
+        prefs.saveActiveAppSession(
+            active.copy(
+                startedElapsedMs = nowElapsed,
+                startedWallMs = nowWall,
+                isPaused = false
+            ),
+            bootCount = nowBootCount
         )
 
         val dailyLimitMs = config.dailyLimitMinutes * 60_000L
         val sessionLimitMs = resolveEffectiveSessionMinutes(config, allConfigs) * 60_000L
 
-        // Serap penggera awal sehingga 2.5 saat daripada AlarmManager
+        // Serap penggera awal sehingga 5 saat daripada AlarmManager
         if (dailyLimitMs > 0L && dailyLimitMs - record.dailyUsedMs in 1L..EARLY_ALARM_SNAP_MS) {
             record = record.copy(dailyUsedMs = dailyLimitMs)
             prefs.saveAppUsageRecord(packageName, record)
@@ -371,27 +464,29 @@ object AppLimitManager {
             }
         }
 
-        val reached = checkAndApplyReachedLimit(prefs, allConfigs, config, record, groupState, nowWall)
+        val reached = checkAndApplyReachedLimit(prefs, allConfigs, config, record, groupState, nowWall, clockReliable)
         if (reached != AppBlockReason.NONE) {
             prefs.clearActiveAppSession()
             cancelSessionExpireAlarm(appCtx)
-            syncAllLimitsAndAlarms(appCtx, prefs, nowWall)
+            syncAllLimitsAndAlarms(appCtx, prefs, rawNowWall, forceReapply = true)
             broadcastStateChanged(appCtx)
             return reached
         }
 
-        // Jika masa belum tamat (contohnya penggera awal), jadual semula untuk baki sebenar
-        val updatedStatus = evaluateAppStatusInternal(prefs, allConfigs, config, nowWall, nowElapsed)
+        // Jika masa belum tamat (penggera awal), jadual semula tepat untuk baki sebenar
+        val updatedStatus = evaluateAppStatusInternal(prefs, allConfigs, config, nowWall, nowElapsed, clockReliable)
+        val hasTimedCap = updatedStatus.sessionRemainingMs >= 0L || updatedStatus.dailyRemainingMs >= 0L
         val remMs = computeNextExpiryDelayMs(updatedStatus)
-        if (remMs > 0L) {
-            prefs.saveActiveAppSession(
-                active.copy(
-                    startedElapsedMs = nowElapsed,
-                    startedWallMs = nowWall,
-                    isPaused = false
-                )
-            )
-            scheduleSessionExpireAlarm(appCtx, packageName, nowWall + remMs)
+        if (hasTimedCap && remMs <= 0L) {
+            val forced = checkAndApplyReachedLimit(prefs, allConfigs, config, record, groupState, nowWall, clockReliable)
+            prefs.clearActiveAppSession()
+            cancelSessionExpireAlarm(appCtx)
+            syncAllLimitsAndAlarms(appCtx, prefs, rawNowWall, forceReapply = true)
+            broadcastStateChanged(appCtx)
+            return if (forced != AppBlockReason.NONE) forced else AppBlockReason.DAILY_LIMIT
+        }
+        if (hasTimedCap && remMs > 0L) {
+            scheduleSessionExpireAlarm(appCtx, packageName, rawNowWall + remMs.coerceAtLeast(1_000L))
         }
         return AppBlockReason.NONE
     }
@@ -399,7 +494,7 @@ object AppLimitManager {
     @Synchronized
     fun saveAppLimitConfig(context: Context, prefs: LauncherPrefs, config: AppLimitConfig) {
         val appCtx = context.applicationContext
-        val nowWall = System.currentTimeMillis()
+        val rawNowWall = System.currentTimeMillis()
         val pkg = config.packageName.trim()
         if (pkg.isEmpty()) return
 
@@ -420,14 +515,14 @@ object AppLimitManager {
             prefs.clearEntertainmentGroupState()
         }
 
-        syncAllLimitsAndAlarms(appCtx, prefs, nowWall)
+        syncAllLimitsAndAlarms(appCtx, prefs, rawNowWall, forceReapply = true)
         broadcastStateChanged(appCtx)
     }
 
     @Synchronized
     fun resetAppUsageToday(context: Context, prefs: LauncherPrefs, packageName: String) {
         val appCtx = context.applicationContext
-        val nowWall = System.currentTimeMillis()
+        val rawNowWall = System.currentTimeMillis()
         val pkg = packageName.trim()
         if (pkg.isEmpty()) return
 
@@ -444,24 +539,31 @@ object AppLimitManager {
             prefs.clearEntertainmentGroupState()
         }
 
-        syncAllLimitsAndAlarms(appCtx, prefs, nowWall)
+        syncAllLimitsAndAlarms(appCtx, prefs, rawNowWall, forceReapply = true)
         broadcastStateChanged(appCtx)
     }
 
     @Synchronized
     fun onDeviceBootOrTimeChanged(context: Context, prefs: LauncherPrefs) {
         val appCtx = context.applicationContext
-        val nowWall = System.currentTimeMillis()
-        // Selepas restart atau tukar jam, bersihkan sesi aktif lama yang mungkin tidak sah
+        val rawNowWall = System.currentTimeMillis()
+        val nowWall = resolveEffectiveWallClock(prefs, rawNowWall)
+        val clockReliable = isClockReasonable(prefs, rawNowWall)
+        val nowElapsed = SystemClock.elapsedRealtime()
+        val nowBootCount = getCurrentBootCount(appCtx)
+
+        // Jika peranti baru restart semasa sesi aktif, pulihkan masa guna sebelum restart daripada jam dinding
         val active = prefs.getActiveAppSession()
         if (active != null) {
-            val nowElapsed = SystemClock.elapsedRealtime()
-            if (nowElapsed < active.startedElapsedMs) {
-                prefs.clearActiveAppSession()
-                cancelSessionExpireAlarm(appCtx)
+            val savedBootCount = prefs.getActiveSessionBootCount()
+            val rebootDetected = (savedBootCount >= 0 && nowBootCount >= 0 && savedBootCount != nowBootCount) ||
+                nowElapsed < active.startedElapsedMs
+            if (rebootDetected) {
+                flushAndEndActiveSession(appCtx, prefs, rawNowWall, nowWall, clockReliable, nowElapsed, nowBootCount)
             }
         }
-        syncAllLimitsAndAlarms(appCtx, prefs, nowWall)
+
+        syncAllLimitsAndAlarms(appCtx, prefs, rawNowWall, forceReapply = true)
         broadcastStateChanged(appCtx)
     }
 
@@ -469,9 +571,14 @@ object AppLimitManager {
     fun syncAllLimitsAndAlarms(
         context: Context,
         prefs: LauncherPrefs,
-        nowWallMs: Long = System.currentTimeMillis()
+        nowWallMs: Long = System.currentTimeMillis(),
+        forceReapply: Boolean = false
     ) {
         val appCtx = context.applicationContext
+        val effectiveWall = resolveEffectiveWallClock(prefs, nowWallMs)
+        val clockReliable = isClockReasonable(prefs, nowWallMs)
+        val nowElapsed = SystemClock.elapsedRealtime()
+
         val allConfigs = prefs.getAllAppLimitConfigs()
         val previouslySuspended = HashSet(prefs.getSuspendedLimitPackages())
         val shouldBeSuspended = HashSet<String>()
@@ -482,8 +589,9 @@ object AppLimitManager {
                 prefs = prefs,
                 allConfigs = allConfigs,
                 config = cfg,
-                nowWallMs = nowWallMs,
-                nowElapsedMs = SystemClock.elapsedRealtime()
+                nowWallMs = effectiveWall,
+                nowElapsedMs = nowElapsed,
+                clockReliable = clockReliable
             )
             if (status.isBlocked) {
                 shouldBeSuspended.add(pkg)
@@ -491,7 +599,7 @@ object AppLimitManager {
         }
 
         val toUnsuspend = previouslySuspended - shouldBeSuspended
-        val toSuspend = shouldBeSuspended - previouslySuspended
+        val toSuspend = if (forceReapply) shouldBeSuspended else (shouldBeSuspended - previouslySuspended)
 
         if (DeviceOwnerManager.isDeviceOwner(appCtx)) {
             if (toUnsuspend.isNotEmpty()) {
@@ -505,7 +613,7 @@ object AppLimitManager {
             prefs.setSuspendedLimitPackages(emptySet())
         }
 
-        scheduleMaintenanceAlarms(appCtx, prefs, nowWallMs)
+        scheduleMaintenanceAlarms(appCtx, prefs, nowWallMs, effectiveWall)
     }
 
     @Synchronized
@@ -573,62 +681,120 @@ object AppLimitManager {
             .maxOfOrNull { it.cooldownMinutes } ?: 0
     }
 
+    private fun computeSessionDeltaMs(
+        prefs: LauncherPrefs,
+        allConfigs: Map<String, AppLimitConfig>,
+        config: AppLimitConfig,
+        active: ActiveAppSession,
+        nowWallMs: Long,
+        clockReliable: Boolean,
+        nowElapsedMs: Long,
+        nowBootCount: Int
+    ): Long {
+        if (active.isPaused) return 0L
+        val savedBootCount = prefs.getActiveSessionBootCount()
+        val rebootDetected = (savedBootCount >= 0 && nowBootCount >= 0 && savedBootCount != nowBootCount) ||
+            nowElapsedMs < active.startedElapsedMs
+
+        if (!rebootDetected) {
+            return computeSafeDeltaMs(active.startedElapsedMs, nowElapsedMs)
+        }
+
+        // Peranti telah restart semasa sesi aktif: pulihkan tempoh guna daripada jam dinding jika jam sah
+        if (!clockReliable || active.startedWallMs <= 0L || nowWallMs <= active.startedWallMs) {
+            return 0L
+        }
+        val rawWallDelta = nowWallMs - active.startedWallMs
+        val bootUptimeAdjustment = nowElapsedMs.coerceAtMost(rawWallDelta)
+        val estimatedUsedMs = (rawWallDelta - bootUptimeAdjustment).coerceAtLeast(0L)
+
+        // Hadkan pemulihan pasca-restart secara munasabah supaya masa tablet dipadam berjam-jam tidak melampau
+        val sessionLimitMs = resolveEffectiveSessionMinutes(config, allConfigs) * 60_000L
+        val dailyLimitMs = config.dailyLimitMinutes * 60_000L
+        val maxRebootCapMs = when {
+            sessionLimitMs > 0L -> sessionLimitMs
+            dailyLimitMs > 0L -> minOf(dailyLimitMs, 60 * 60_000L)
+            else -> 30 * 60_000L
+        }
+        return estimatedUsedMs.coerceIn(0L, maxRebootCapMs)
+    }
+
     private fun flushAndEndActiveSession(
         appCtx: Context,
         prefs: LauncherPrefs,
+        rawNowWall: Long,
         nowWall: Long,
-        nowElapsed: Long
+        clockReliable: Boolean,
+        nowElapsed: Long,
+        nowBootCount: Int
     ) {
         val active = prefs.getActiveAppSession() ?: return
+        val deltaMs_preClear: Long
+        val allConfigs = prefs.getAllAppLimitConfigs()
+        val config = allConfigs[active.packageName]
+
+        deltaMs_preClear = if (config != null && config.hasAnyLimit() && !active.isPaused) {
+            computeSessionDeltaMs(prefs, allConfigs, config, active, nowWall, clockReliable, nowElapsed, nowBootCount)
+        } else {
+            0L
+        }
+
         prefs.clearActiveAppSession()
         cancelSessionExpireAlarm(appCtx)
 
-        val allConfigs = prefs.getAllAppLimitConfigs()
-        val config = allConfigs[active.packageName] ?: return
-        if (!config.hasAnyLimit()) return
+        if (config == null || !config.hasAnyLimit()) return
 
         val record: AppUsageRecord
         val groupState: EntertainmentGroupState?
 
         if (active.isPaused) {
-            record = normalizeRecordForNow(prefs, config, nowWall).copy(lastUsedWallMs = nowWall)
+            record = normalizeRecordForNow(prefs, config, nowWall, clockReliable).copy(lastUsedWallMs = nowWall)
             prefs.saveAppUsageRecord(config.packageName, record)
             groupState = if (config.isEntertainmentGroup) {
-                val gs = normalizeGroupStateForNow(prefs, allConfigs, nowWall).copy(lastUsedWallMs = nowWall)
+                val gs = normalizeGroupStateForNow(prefs, allConfigs, nowWall, clockReliable)
+                    .copy(lastUsedWallMs = nowWall)
                 prefs.saveEntertainmentGroupState(gs)
                 gs
             } else {
                 null
             }
         } else {
-            val added = addElapsedToUsage(prefs, allConfigs, config, active.startedElapsedMs, nowWall, nowElapsed)
+            val added = addDeltaToUsage(prefs, allConfigs, config, deltaMs_preClear, nowWall, clockReliable)
             record = added.first
             groupState = added.second
         }
 
-        checkAndApplyReachedLimit(prefs, allConfigs, config, record, groupState, nowWall)
+        checkAndApplyReachedLimit(prefs, allConfigs, config, record, groupState, nowWall, clockReliable)
     }
 
     private fun normalizeRecordForNow(
         prefs: LauncherPrefs,
         config: AppLimitConfig,
-        nowWallMs: Long
+        nowWallMs: Long,
+        clockReliable: Boolean
     ): AppUsageRecord {
         val today = getTodayKey(nowWallMs)
         val existing = prefs.getAppUsageRecord(config.packageName)
-        if (existing == null || existing.dayKey != today) {
-            val fresh = AppUsageRecord(dayKey = today)
-            if (existing != null) {
+        if (existing == null) {
+            return AppUsageRecord(dayKey = today)
+        }
+
+        // HANYA reset kuota harian jika jam sistem sah dan tarikh betul-betul mara ke hari baharu
+        if (existing.dayKey != today) {
+            if (clockReliable && today > existing.dayKey) {
+                val fresh = AppUsageRecord(dayKey = today)
                 prefs.saveAppUsageRecord(config.packageName, fresh)
+                return fresh
             }
-            return fresh
+            // Jam boot belum selari NTP (tarikh lebih lama): kekalkan rekod sedia ada tanpa padam
+            return existing
         }
 
         var updated = existing
         var dirty = false
 
-        // Semak jika tempoh rehat sudah tamat atau jam sistem melompat ke belakang secara tidak munasabah
-        if (updated.cooldownUntilWallMs > 0L) {
+        // Hanya padam tempoh rehat apabila jam sah dan masa rehat benar-benar sudah tamat
+        if (updated.cooldownUntilWallMs > 0L && clockReliable) {
             val maxValidFuture = (config.cooldownMinutes.coerceAtLeast(1) * 60_000L) + 120_000L
             if (nowWallMs >= updated.cooldownUntilWallMs ||
                 (updated.cooldownUntilWallMs - nowWallMs) > maxValidFuture
@@ -640,6 +806,7 @@ object AppLimitManager {
 
         // Elak helah tutup-buka app bagi app biasa (bukan kumpulan hiburan)
         if (!config.isEntertainmentGroup &&
+            clockReliable &&
             updated.sessionUsedMs > 0L &&
             updated.lastUsedWallMs > 0L &&
             updated.cooldownUntilWallMs == 0L
@@ -669,23 +836,30 @@ object AppLimitManager {
     private fun normalizeGroupStateForNow(
         prefs: LauncherPrefs,
         allConfigs: Map<String, AppLimitConfig>,
-        nowWallMs: Long
+        nowWallMs: Long,
+        clockReliable: Boolean
     ): EntertainmentGroupState {
         val today = getTodayKey(nowWallMs)
         val existing = prefs.getEntertainmentGroupState()
-        if (existing == null || existing.dayKey != today) {
-            val fresh = EntertainmentGroupState(dayKey = today)
-            if (existing != null) {
+        if (existing == null) {
+            return EntertainmentGroupState(dayKey = today)
+        }
+
+        // HANYA reset status kumpulan hiburan apabila jam sah dan masuk hari baharu
+        if (existing.dayKey != today) {
+            if (clockReliable && today > existing.dayKey) {
+                val fresh = EntertainmentGroupState(dayKey = today)
                 prefs.saveEntertainmentGroupState(fresh)
+                return fresh
             }
-            return fresh
+            return existing
         }
 
         var updated = existing
         var dirty = false
         val groupCooldownMin = maxOf(updated.cooldownDurationMinutes, resolveGroupCooldownMinutes(allConfigs))
 
-        if (updated.cooldownUntilWallMs > 0L) {
+        if (updated.cooldownUntilWallMs > 0L && clockReliable) {
             val maxValidFuture = (groupCooldownMin.coerceAtLeast(1) * 60_000L) + 120_000L
             if (nowWallMs >= updated.cooldownUntilWallMs ||
                 (updated.cooldownUntilWallMs - nowWallMs) > maxValidFuture
@@ -701,7 +875,11 @@ object AppLimitManager {
 
         // Baki sesi bersambung merentasi semua App Hiburan:
         // hanya reset jika anak sudah meninggalkan SEMUA app hiburan sekurang-kurangnya sepanjang tempoh rehat
-        if (updated.sessionUsedMs > 0L && updated.lastUsedWallMs > 0L && updated.cooldownUntilWallMs == 0L) {
+        if (clockReliable &&
+            updated.sessionUsedMs > 0L &&
+            updated.lastUsedWallMs > 0L &&
+            updated.cooldownUntilWallMs == 0L
+        ) {
             val active = prefs.getActiveAppSession()
             val isRunningEntertainment = active != null &&
                 allConfigs[active.packageName]?.isEntertainmentGroup == true
@@ -725,29 +903,29 @@ object AppLimitManager {
         return updated
     }
 
-    private fun addElapsedToUsage(
+    private fun addDeltaToUsage(
         prefs: LauncherPrefs,
         allConfigs: Map<String, AppLimitConfig>,
         config: AppLimitConfig,
-        startedElapsedMs: Long,
+        deltaMs: Long,
         nowWallMs: Long,
-        nowElapsedMs: Long
+        clockReliable: Boolean
     ): Pair<AppUsageRecord, EntertainmentGroupState?> {
-        val base = normalizeRecordForNow(prefs, config, nowWallMs)
-        val deltaMs = computeSafeDeltaMs(startedElapsedMs, nowElapsedMs)
+        val safeDelta = deltaMs.coerceIn(0L, 86_400_000L)
+        val base = normalizeRecordForNow(prefs, config, nowWallMs, clockReliable)
 
         val updatedRecord = base.copy(
-            dailyUsedMs = base.dailyUsedMs + deltaMs,
-            sessionUsedMs = if (config.isEntertainmentGroup) 0L else base.sessionUsedMs + deltaMs,
-            lastUsedWallMs = nowWallMs
+            dailyUsedMs = base.dailyUsedMs + safeDelta,
+            sessionUsedMs = if (config.isEntertainmentGroup) 0L else base.sessionUsedMs + safeDelta,
+            lastUsedWallMs = maxOf(base.lastUsedWallMs, nowWallMs)
         )
         prefs.saveAppUsageRecord(config.packageName, updatedRecord)
 
         val updatedGroup = if (config.isEntertainmentGroup) {
-            val baseGroup = normalizeGroupStateForNow(prefs, allConfigs, nowWallMs)
+            val baseGroup = normalizeGroupStateForNow(prefs, allConfigs, nowWallMs, clockReliable)
             val nextGroup = baseGroup.copy(
-                sessionUsedMs = baseGroup.sessionUsedMs + deltaMs,
-                lastUsedWallMs = nowWallMs
+                sessionUsedMs = baseGroup.sessionUsedMs + safeDelta,
+                lastUsedWallMs = maxOf(baseGroup.lastUsedWallMs, nowWallMs)
             )
             prefs.saveEntertainmentGroupState(nextGroup)
             nextGroup
@@ -764,7 +942,8 @@ object AppLimitManager {
         config: AppLimitConfig,
         record: AppUsageRecord,
         groupState: EntertainmentGroupState?,
-        nowWallMs: Long
+        nowWallMs: Long,
+        clockReliable: Boolean
     ): AppBlockReason {
         val dailyLimitMs = config.dailyLimitMinutes * 60_000L
         val sessionLimitMs = resolveEffectiveSessionMinutes(config, allConfigs) * 60_000L
@@ -779,7 +958,7 @@ object AppLimitManager {
             // Bagi Kumpulan App Hiburan: apabila satu app habis had harian,
             // app hiburan lain tetap dikenakan tempoh rehat dahulu sebelum boleh dibuka
             if (config.isEntertainmentGroup) {
-                val baseGroup = groupState ?: normalizeGroupStateForNow(prefs, allConfigs, nowWallMs)
+                val baseGroup = groupState ?: normalizeGroupStateForNow(prefs, allConfigs, nowWallMs, clockReliable)
                 val targetCooldownUntil = if (cooldownMs > 0L) {
                     maxOf(baseGroup.cooldownUntilWallMs, nowWallMs + cooldownMs)
                 } else {
@@ -803,7 +982,7 @@ object AppLimitManager {
 
         // 2. Semak Had 1 Sesi (bersama bagi Kumpulan App Hiburan, atau asing bagi app biasa)
         val currentSessionUsed = if (config.isEntertainmentGroup) {
-            (groupState ?: normalizeGroupStateForNow(prefs, allConfigs, nowWallMs)).sessionUsedMs
+            (groupState ?: normalizeGroupStateForNow(prefs, allConfigs, nowWallMs, clockReliable)).sessionUsedMs
         } else {
             record.sessionUsedMs
         }
@@ -811,7 +990,7 @@ object AppLimitManager {
         if (sessionLimitMs > 0L && currentSessionUsed >= sessionLimitMs) {
             val cooldownUntil = if (cooldownMs > 0L) nowWallMs + cooldownMs else 0L
             if (config.isEntertainmentGroup) {
-                val baseGroup = groupState ?: normalizeGroupStateForNow(prefs, allConfigs, nowWallMs)
+                val baseGroup = groupState ?: normalizeGroupStateForNow(prefs, allConfigs, nowWallMs, clockReliable)
                 prefs.saveEntertainmentGroupState(
                     baseGroup.copy(
                         sessionUsedMs = 0L,
@@ -841,19 +1020,19 @@ object AppLimitManager {
     }
 
     private fun enforceLimitReached(
-        appCtx: Context,
         prefs: LauncherPrefs,
         allConfigs: Map<String, AppLimitConfig>,
         config: AppLimitConfig,
-        nowWallMs: Long
+        nowWallMs: Long,
+        clockReliable: Boolean
     ) {
-        val rec = normalizeRecordForNow(prefs, config, nowWallMs)
+        val rec = normalizeRecordForNow(prefs, config, nowWallMs, clockReliable)
         val gs = if (config.isEntertainmentGroup) {
-            normalizeGroupStateForNow(prefs, allConfigs, nowWallMs)
+            normalizeGroupStateForNow(prefs, allConfigs, nowWallMs, clockReliable)
         } else {
             null
         }
-        checkAndApplyReachedLimit(prefs, allConfigs, config, rec, gs, nowWallMs)
+        checkAndApplyReachedLimit(prefs, allConfigs, config, rec, gs, nowWallMs, clockReliable)
     }
 
     private fun computeNextExpiryDelayMs(status: AppLimitStatus): Long {
@@ -876,7 +1055,7 @@ object AppLimitManager {
     private fun scheduleSessionExpireAlarm(
         appCtx: Context,
         packageName: String,
-        triggerAtWallMs: Long
+        triggerAtRtcMs: Long
     ) {
         val am = appCtx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val intent = Intent(appCtx, AppLimitAlarmReceiver::class.java).apply {
@@ -889,7 +1068,8 @@ object AppLimitManager {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        setExactSafe(am, triggerAtWallMs, pi)
+        // Guna setAlarmClock supaya penggera tamat sesi/had harian kebal Power Save Mode & Doze Android 8.0
+        setAlarmClockSafe(appCtx, am, triggerAtRtcMs, pi)
     }
 
     private fun cancelSessionExpireAlarm(appCtx: Context) {
@@ -903,7 +1083,8 @@ object AppLimitManager {
     private fun scheduleMaintenanceAlarms(
         appCtx: Context,
         prefs: LauncherPrefs,
-        nowWallMs: Long
+        rawNowRtcMs: Long,
+        effectiveNowWallMs: Long
     ) {
         val am = appCtx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val configs = prefs.getAllAppLimitConfigs()
@@ -928,7 +1109,7 @@ object AppLimitManager {
                 hasDailyOrGroupConfig = true
             }
             val rec = prefs.getAppUsageRecord(pkg)
-            if (rec != null && rec.cooldownUntilWallMs > nowWallMs + 500L) {
+            if (rec != null && rec.cooldownUntilWallMs > effectiveNowWallMs + 500L) {
                 if (rec.cooldownUntilWallMs < earliestCooldownEnd) {
                     earliestCooldownEnd = rec.cooldownUntilWallMs
                 }
@@ -936,18 +1117,19 @@ object AppLimitManager {
         }
 
         val groupState = prefs.getEntertainmentGroupState()
-        if (groupState != null && groupState.cooldownUntilWallMs > nowWallMs + 500L) {
+        if (groupState != null && groupState.cooldownUntilWallMs > effectiveNowWallMs + 500L) {
             if (groupState.cooldownUntilWallMs < earliestCooldownEnd) {
                 earliestCooldownEnd = groupState.cooldownUntilWallMs
             }
         }
 
         if (earliestCooldownEnd != Long.MAX_VALUE) {
-            setExactSafe(am, earliestCooldownEnd, cooldownPi)
+            val cooldownDelayMs = (earliestCooldownEnd - effectiveNowWallMs).coerceAtLeast(1_000L)
+            setExactSafe(am, rawNowRtcMs + cooldownDelayMs, cooldownPi)
         }
 
         if (hasDailyOrGroupConfig || earliestCooldownEnd != Long.MAX_VALUE) {
-            val nextMidnight = computeNextMidnightMillis(nowWallMs)
+            val nextMidnight = computeNextMidnightMillis(rawNowRtcMs)
             setExactSafe(am, nextMidnight, midnightPi)
         }
     }
@@ -974,6 +1156,33 @@ object AppLimitManager {
         }
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         return PendingIntent.getBroadcast(context, requestCode, intent, flags)
+    }
+
+    private fun setAlarmClockSafe(
+        context: Context,
+        am: AlarmManager,
+        triggerAtMillis: Long,
+        operation: PendingIntent
+    ) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
+                setExactSafe(am, triggerAtMillis, operation)
+                return
+            }
+            val showIntent = Intent(context, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            }
+            val showPi = PendingIntent.getActivity(
+                context,
+                REQ_ALARM_SHOW_INTENT,
+                showIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val info = AlarmManager.AlarmClockInfo(triggerAtMillis, showPi)
+            am.setAlarmClock(info, operation)
+        } catch (_: Exception) {
+            setExactSafe(am, triggerAtMillis, operation)
+        }
     }
 
     private fun setExactSafe(

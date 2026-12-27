@@ -263,7 +263,7 @@ class LauncherPrefs(context: Context) {
 
     private fun persistAppLimitConfigs(map: Map<String, AppLimitConfig>) {
         if (map.isEmpty()) {
-            prefs.edit().remove(KEY_APP_LIMIT_CONFIGS).apply()
+            prefs.edit().remove(KEY_APP_LIMIT_CONFIGS).commit()
             return
         }
         val root = JSONObject()
@@ -277,7 +277,7 @@ class LauncherPrefs(context: Context) {
             }
             root.put(pkg, obj)
         }
-        prefs.edit().putString(KEY_APP_LIMIT_CONFIGS, root.toString()).apply()
+        prefs.edit().putString(KEY_APP_LIMIT_CONFIGS, root.toString()).commit()
     }
 
     fun getAllAppUsageRecords(): Map<String, AppUsageRecord> {
@@ -330,7 +330,7 @@ class LauncherPrefs(context: Context) {
 
     private fun persistAppUsageRecords(map: Map<String, AppUsageRecord>) {
         if (map.isEmpty()) {
-            prefs.edit().remove(KEY_APP_USAGE_RECORDS).apply()
+            prefs.edit().remove(KEY_APP_USAGE_RECORDS).commit()
             return
         }
         val root = JSONObject()
@@ -344,7 +344,7 @@ class LauncherPrefs(context: Context) {
             }
             root.put(pkg, obj)
         }
-        prefs.edit().putString(KEY_APP_USAGE_RECORDS, root.toString()).apply()
+        prefs.edit().putString(KEY_APP_USAGE_RECORDS, root.toString()).commit()
     }
 
     fun getActiveAppSession(): ActiveAppSession? {
@@ -365,19 +365,40 @@ class LauncherPrefs(context: Context) {
         }
     }
 
-    fun saveActiveAppSession(session: ActiveAppSession) {
+    fun getActiveSessionBootCount(): Int {
+        val raw = prefs.getString(KEY_ACTIVE_APP_SESSION, null) ?: return -1
+        if (raw.isBlank()) return -1
+        return try {
+            JSONObject(raw).optInt("bc", -1)
+        } catch (_: Exception) {
+            -1
+        }
+    }
+
+    fun saveActiveAppSession(session: ActiveAppSession, bootCount: Int = -1) {
         val obj = JSONObject().apply {
             put("p", session.packageName)
             put("se", session.startedElapsedMs)
             put("sw", session.startedWallMs)
             put("pa", session.isPaused)
+            if (bootCount >= 0) {
+                put("bc", bootCount)
+            }
         }
-        prefs.edit().putString(KEY_ACTIVE_APP_SESSION, obj.toString()).apply()
+        prefs.edit().putString(KEY_ACTIVE_APP_SESSION, obj.toString()).commit()
     }
 
     fun clearActiveAppSession() {
-        prefs.edit().remove(KEY_ACTIVE_APP_SESSION).apply()
+        prefs.edit().remove(KEY_ACTIVE_APP_SESSION).commit()
     }
+
+    var lastValidWallClockMs: Long
+        get() = prefs.getLong(KEY_LAST_VALID_WALL_CLOCK_MS, 0L)
+        set(value) {
+            if (value > 0L) {
+                prefs.edit().putLong(KEY_LAST_VALID_WALL_CLOCK_MS, value).commit()
+            }
+        }
 
     fun getEntertainmentGroupState(): EntertainmentGroupState? {
         val raw = prefs.getString(KEY_ENTERTAINMENT_GROUP_STATE, null) ?: return null
@@ -406,11 +427,11 @@ class LauncherPrefs(context: Context) {
             put("cu", state.cooldownUntilWallMs.coerceAtLeast(0L))
             put("cd", state.cooldownDurationMinutes.coerceIn(0, MAX_APP_COOLDOWN_MINUTES))
         }
-        prefs.edit().putString(KEY_ENTERTAINMENT_GROUP_STATE, obj.toString()).apply()
+        prefs.edit().putString(KEY_ENTERTAINMENT_GROUP_STATE, obj.toString()).commit()
     }
 
     fun clearEntertainmentGroupState() {
-        prefs.edit().remove(KEY_ENTERTAINMENT_GROUP_STATE).apply()
+        prefs.edit().remove(KEY_ENTERTAINMENT_GROUP_STATE).commit()
     }
 
     fun getSuspendedLimitPackages(): Set<String> {
@@ -419,9 +440,9 @@ class LauncherPrefs(context: Context) {
 
     fun setSuspendedLimitPackages(packages: Set<String>) {
         if (packages.isEmpty()) {
-            prefs.edit().remove(KEY_SUSPENDED_LIMIT_PACKAGES).apply()
+            prefs.edit().remove(KEY_SUSPENDED_LIMIT_PACKAGES).commit()
         } else {
-            prefs.edit().putStringSet(KEY_SUSPENDED_LIMIT_PACKAGES, packages.toSet()).apply()
+            prefs.edit().putStringSet(KEY_SUSPENDED_LIMIT_PACKAGES, packages.toSet()).commit()
         }
     }
 
@@ -586,6 +607,7 @@ class LauncherPrefs(context: Context) {
         private const val KEY_ACTIVE_APP_SESSION = "app_limit_active_session_json"
         private const val KEY_SUSPENDED_LIMIT_PACKAGES = "app_limit_suspended_packages"
         private const val KEY_ENTERTAINMENT_GROUP_STATE = "app_limit_ent_group_json"
+        private const val KEY_LAST_VALID_WALL_CLOCK_MS = "app_limit_last_valid_wall_ms"
 
         private const val KEY_WHITELIST = "whitelisted_packages"
         private const val KEY_PIN_HASH = "admin_pin_hash"

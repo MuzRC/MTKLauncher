@@ -77,26 +77,54 @@ class AppGridAdapter(
 
     override fun getItemCount(): Int = items.size
 
-    private fun formatRemainingBadge(context: Context, status: AppLimitStatus): String {
-        val effectiveRemMs = when {
-            status.sessionRemainingMs >= 0L && status.dailyRemainingMs >= 0L ->
-                minOf(status.sessionRemainingMs, status.dailyRemainingMs)
-            status.sessionRemainingMs >= 0L -> status.sessionRemainingMs
-            status.dailyRemainingMs >= 0L -> status.dailyRemainingMs
-            else -> -1L
+    private fun formatShortDuration(context: Context, remainingMs: Long): String {
+        if (remainingMs < 60_000L) {
+            return context.getString(R.string.app_limit_dur_under_min)
         }
-        if (effectiveRemMs < 0L) return ""
-        if (effectiveRemMs < 60_000L) {
-            return context.getString(R.string.app_limit_badge_under_min)
-        }
-        val totalMinutes = ((effectiveRemMs + 59_999L) / 60_000L).toInt()
+        val totalMinutes = ((remainingMs + 59_999L) / 60_000L).toInt()
         val hours = totalMinutes / 60
         val mins = totalMinutes % 60
         return when {
-            hours > 0 && mins > 0 -> context.getString(R.string.app_limit_badge_hours_mins_fmt, hours, mins)
-            hours > 0 -> context.getString(R.string.app_limit_badge_hours_fmt, hours)
-            else -> context.getString(R.string.app_limit_badge_mins_fmt, mins)
+            hours > 0 && mins > 0 -> context.getString(R.string.app_limit_dur_hours_mins_fmt, hours, mins)
+            hours > 0 -> context.getString(R.string.app_limit_dur_hours_fmt, hours)
+            else -> context.getString(R.string.app_limit_dur_mins_fmt, mins)
         }
+    }
+
+    private fun formatRemainingBadge(context: Context, status: AppLimitStatus, columns: Int): String {
+        val hasSession = status.sessionRemainingMs >= 0L
+        val hasDaily = status.dailyRemainingMs >= 0L
+
+        if (hasSession && hasDaily) {
+            val dailyStr = formatShortDuration(context, status.dailyRemainingMs)
+            if (status.dailyRemainingMs <= status.sessionRemainingMs) {
+                return context.getString(R.string.app_limit_badge_daily_only_fmt, dailyStr)
+            }
+            val sessionStr = formatShortDuration(context, status.sessionRemainingMs)
+            return if (columns <= 4) {
+                context.getString(R.string.app_limit_badge_session_daily_fmt, sessionStr, dailyStr)
+            } else {
+                context.getString(R.string.app_limit_badge_session_daily_compact_fmt, sessionStr, dailyStr)
+            }
+        }
+        if (hasDaily) {
+            val dailyStr = formatShortDuration(context, status.dailyRemainingMs)
+            return context.getString(R.string.app_limit_badge_daily_only_fmt, dailyStr)
+        }
+        if (hasSession) {
+            if (status.sessionRemainingMs < 60_000L) {
+                return context.getString(R.string.app_limit_badge_under_min)
+            }
+            val totalMinutes = ((status.sessionRemainingMs + 59_999L) / 60_000L).toInt()
+            val hours = totalMinutes / 60
+            val mins = totalMinutes % 60
+            return when {
+                hours > 0 && mins > 0 -> context.getString(R.string.app_limit_badge_hours_mins_fmt, hours, mins)
+                hours > 0 -> context.getString(R.string.app_limit_badge_hours_fmt, hours)
+                else -> context.getString(R.string.app_limit_badge_mins_fmt, mins)
+            }
+        }
+        return ""
     }
 
     inner class AppViewHolder(
@@ -242,7 +270,7 @@ class AppGridAdapter(
                     }
 
                     AppBlockReason.NONE -> {
-                        val badgeText = formatRemainingBadge(ctx, limitStatus)
+                        val badgeText = formatRemainingBadge(ctx, limitStatus, columns)
                         if (badgeText.isEmpty()) {
                             binding.tvAppLimitBadge.visibility = View.GONE
                         } else {

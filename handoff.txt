@@ -36,26 +36,30 @@ Tema UI       : Dwi-Tema (Dark Midnight Lalai & Soft Day, Tukar di Panel Admin)
   * Sebaik pengguna kembali ke Skrin Utama (tekan Back, Butang Terapung, atau ditarik keluar oleh Had Masa / Rehat Mata), pelancar menunggu lengahan selamat 1.2 saat sebelum memanggil ActivityManager.killBackgroundProcesses() khusus pada pakej aplikasi budak tersebut; jika pengguna terus bertukar ke aplikasi lain sebelum 1.2 saat tamat, aplikasi sebelumnya dibersihkan terus sebelum aplikasi baharu dibuka.
   * Pakej sistem kritikal (Google Play Services, GSF, Play Store, Chrome, WebView, SystemUI) dilindungi sepenuhnya daripada dibersihkan supaya log masuk Google & YouTube Kids kekal stabil tanpa skrin putih.
   * Boleh dihidupkan atau dimatikan bila-bila masa dari Panel Admin.
-- Skrin Utama Budak, HUD Pintar & Dwi-Tema (FASA 1, FASA 2, FASA 6, FASA 7, FASA 8 + PATCH 1–3B, FASA 9A–9B, FASA 10, FASA 11 & FASA 12):
+- Skrin Utama Budak, HUD Pintar & Dwi-Tema (FASA 1, FASA 2, FASA 6, FASA 7, FASA 8 + PATCH 1–3B, FASA 9A–9B, FASA 10, FASA 11, FASA 12 & PATCH 1):
   * Bar Atas Minimalis (FASA 6 & FASA 11):
     - Jam digital dengan saat (HH:mm:ss) menggunakan format nombor sekata (tnum) dan pemasa ringan yang hanya berjalan semasa Skrin Budak aktif (onResume hingga onPause) bagi menjimatkan CPU/bateri MT6750, diikuti tarikh Bahasa Melayu di kiri.
     - Status Wi-Fi di kanan memaparkan nama rangkaian Wi-Fi (SSID) bersambung secara langsung (melalui NetworkCallback + WifiManager, dengan had lebar & ellipsize) dan jatuh kembali ke label "Wi-Fi" jika sistem menyekat bacaan SSID.
     - Status Bateri (%) berwarna dinamik (hijau >50%, kuning 20-50%, merah <20%) bersama ikon mengecas (ic_battery_charging.xml) dan animasi denyutan lembut berasaskan pemasa Handler ringan (FASA 11 — kebal skala animasi 0 semasa Power Save Mode) yang berhenti automatik ketika onPause/skrin padam.
     - Indikator & Animasi Power Save Mode Gaya 1 (FASA 11): Mengesan PowerManager.ACTION_POWER_SAVE_MODE_CHANGED dan isPowerSaveMode secara automatik, memaparkan ikon bateri jimat khas (ic_battery_saver.xml) berwarna oren/ambar (#F97316) serta label ringkas "%1$d%% • Jimat" (ikon mengecas tetap diutamakan jika sedang dicas). Sebaik memasuki Power Save Mode, pil bateri memainkan animasi sorotan denyutan lembut 3 kali (~1.4 saat, berasaskan Handler yang kebal animator_duration_scale = 0) kemudian kekal statik bagi penjimatan CPU/bateri maksimum.
-  * Grid Kad App Terkunci Mati & Kolum Boleh Laras (FASA 6 & FASA 9B):
+  * Grid Kad App Terkunci Mati & Kolum Boleh Laras (FASA 6, FASA 9B & FASA 12 PATCH 1):
     - Pilihan Auto (4 kolum melintang / 3 kolum menegak) atau laras manual tetap 2 hingga 6 kolum di Panel Admin (LauncherPrefs.gridColumnMode).
     - AppGridAdapter melaras saiz kad, ikon, teks, dan lencana Had Masa secara dinamik mengikut jumlah kolum; tekan lama kekal disekat supaya susunan ikon tidak boleh dialih/dibuang.
-  * Sistem Had Masa Per-App & Kumpulan App Hiburan (FASA 9A, FASA 9B & FASA 12):
-    - Tetapan per-pakej dalam LauncherPrefs.kt (simpanan JSON ringan tanpa pustaka berat): Had 1 Sesi (0–240 min), Masa Rehat / Cooldown (0–180 min), Had Harian (0–720 min), dan tanda Kumpulan App Hiburan (isEntertainmentGroup).
+  * Sistem Had Masa Per-App & Kumpulan App Hiburan (FASA 9A, FASA 9B, FASA 12 & PATCH 1):
+    - Tetapan per-pakej dalam LauncherPrefs.kt (simpanan JSON ringan tanpa pustaka berat menggunakan .commit() segerak supaya kebal restart): Had 1 Sesi (0–240 min), Masa Rehat / Cooldown (0–180 min), Had Harian (0–720 min), dan tanda Kumpulan App Hiburan (isEntertainmentGroup).
     - Kumpulan App Hiburan (FASA 12):
       * Semua aplikasi yang ditanda "Kumpulan App Hiburan" berkongsi satu pemasa sesi bersambung (EntertainmentGroupState dalam LauncherPrefs) — contohnya jika anak guna YouTube Kids 20 minit daripada had 30 minit lalu bertukar ke game hiburan lain, baki sesi bersambung hanya tinggal 10 minit.
       * Apabila tempoh sesi tamat, SEMUA aplikasi dalam Kumpulan App Hiburan digantung serentak (DeviceOwnerManager.setPackagesSuspended) dan memaparkan kiraan undur "Rehat MM:SS" di Skrin Budak sehingga tempoh rehat tamat; aplikasi belajar yang tidak ditanda kekal bebas dibuka.
       * Setiap aplikasi hiburan tetap mempunyai kiraan & Had Harian sendiri. Apabila satu app hiburan mencapai Had Harian, app tersebut dikunci "Tamat hari ini" hingga 00:00 esok, manakala app hiburan lain yang masih mempunyai baki harian dikenakan tempoh rehat kumpulan terlebih dahulu sebelum boleh dibuka semula.
       * Jika satu game hiburan hanya ditetapkan Had Harian (Sesi & Rehat = 0), ia mewarisi tempoh sesi & rehat kumpulan hiburan secara automatik.
       * Menekan "Reset Hari Ini" pada mana-mana app hiburan turut membuka semula tempoh rehat & sesi kumpulan hiburan.
-    - AppLimitManager.kt menjejak penggunaan sesi menggunakan SystemClock.elapsedRealtime() tanpa servis latar belakang 24/7, menjeda kiraan automatik ketika skrin padam (pendengar ACTION_SCREEN_OFF / ACTION_SCREEN_ON didaftar sepanjang kitar hayat MainActivity dari onCreate ke onDestroy), menghalang helah tutup-buka app (kiraan sesi hanya reset jika keluar sekurang-kurangnya sepanjang tempoh Masa Rehat), dan menjadualkan penggera tepat AlarmManager (ACTION_APP_LIMIT_EXPIRED, ACTION_APP_COOLDOWN_END, ACTION_APP_MIDNIGHT_RESET).
-    - AppLimitAlarmReceiver.kt menarik keluar skrin ke Skrin Utama + memainkan bunyi bip ringkas melalui BreakSoundPlayer.kt apabila had sesi atau harian tamat, serta menggantung aplikasi terlibat menggunakan DeviceOwnerManager.setPackagesSuspended() sehingga tempoh rehat tamat atau masuk 00:00 tengah malam.
-    - Paparan Skrin Budak (FASA 9B & FASA 12): Kad app memaparkan lencana baki masa (cth. "30m lagi"), kiraan undur langsung ketika rehat ("Rehat 14:20" dengan kad malap), atau "Tamat hari ini" apabila had harian habis; cubaan buka ketika disekat ditolak dengan mesej Toast jelas.
+    - Ketahanan Restart & Had Harian Kebal Power Save Mode (FASA 12 PATCH 1):
+      * Semua rekod penggunaan harian, sesi aktif (+ BOOT_COUNT), status kumpulan hiburan, senarai gantung, dan cap masa sah terakhir (lastValidWallClockMs) ditulis terus dengan .commit() supaya tidak hilang ketika tablet cepat di-restart.
+      * Pelindung jam boot MediaTek (sebelum Wi-Fi NTP siap): kuota harian & tempoh rehat HANYA direset apabila jam sistem sah (>= 2025-01-01 dan tidak melompat ke belakang) serta tarikh betul-betul mara ke hari baharu (today > existing.dayKey); jika tarikh boot sementara jatuh ke masa lalu, rekod harian dan masa rehat kekal terpelihara.
+      * Pemulihan sesi merentasi restart: mengesan restart melalui Settings.Global.BOOT_COUNT atau elapsedRealtime lebih kecil lalu memulihkan minit penggunaan sebelum restart daripada jam dinding supaya anak tidak boleh mereset masa guna dengan restart tablet.
+      * Pembaikan pepijat kiraan berganda dalam onLimitAlarmTriggered() (titik mula sesi aktif dianjakkan serta-merta sebelum semakan baki & ambang serapan awal 5 saat) serta naik taraf penggera tamat sesi/had harian kepada AlarmManager.setAlarmClock() supaya tepat ke saat walaupun Power Save Mode sentiasa aktif di Android 8.0.
+      * Penguatkuasaan paksa (forceReapply = true) pada DeviceOwnerManager.setPackagesSuspended() ketika boot & kembali ke Skrin Utama supaya app yang tamat had harian atau sedang rehat kekal terkunci selepas restart.
+    - Paparan Skrin Budak (FASA 9B & FASA 12 PATCH 1): Kad app memaparkan baki Had Harian dengan jelas ("Hari 45m" jika hanya had harian, "30m • Hari 45m" atau "30m / 45m" jika kedua-dua sesi & harian aktif, atau "30m lagi" jika hanya had sesi), kiraan undur langsung ketika rehat ("Rehat 14:20" dengan kad malap), atau "Tamat hari ini" apabila had harian habis; cubaan buka ketika disekat ditolak dengan mesej Toast jelas.
     - Kawalan Panel Admin (FASA 9B & FASA 12): Setiap app dalam senarai whitelist memaparkan butang "Had Masa" (berwarna aksen jika aktif) serta ringkasan tetapan & penggunaan hari ini (termasuk label "Hiburan" jika bertanda), membuka dialog tetapan kotak tanda Kumpulan App Hiburan + 3 nilai had + butang "Reset Hari Ini" dan "Buang Had".
     - BootPolicyReceiver.kt menyelaraskan semula status gantung & penggera selepas restart/tukar jam, dan DeviceOwnerManager.releaseDeviceOwner() menyahgantung semua app secara automatik sebelum status Device Owner dilepaskan.
   * Skrin Waktu Rehat, Rehat Mata Berkala & Fungsi Uji Skrin Rehat (FASA 7, FASA 8, PATCH 1, PATCH 3A & PATCH 3B):
@@ -72,22 +76,22 @@ Tema UI       : Dwi-Tema (Dark Midnight Lalai & Soft Day, Tukar di Panel Admin)
   * Pintu Rahsia: Ketuk Jam 5 kali dalam 3 saat untuk buka Dialog PIN Admin (PinGateDialog.kt).
   * Keselamatan PIN (PinSecurity.kt): Disimpan secara hash SHA-256 (10,000 pusingan) + salt 16-byte rawak dengan perbandingan masa tetap (MessageDigest.isEqual); sekatan automatik 30 saat (SystemClock.elapsedRealtime) jika salah 5 kali berturut-turut beserta animasi gegar.
   * Panel Kawalan Admin (AdminActivity.kt): Susunan 1-baris lapang merangkumi kedudukan atas Semak Kemaskini, kawalan Mod Device Owner (3 suis + Lepas Status), 3 pintasan pantas (Wi-Fi, Settings, Pelancar Asal/Home App), suis Dwi-Tema Gelap/Cerah, kunci orientasi (Auto / Landskap / Potret), laras Jumlah Kotak Paparan Utama (Auto / 2–6), suis Butang Terapung Balik Utama + pilihan 3 saiz (Sederhana / Besar / Sangat Besar), kad Jadual Waktu Guna Tablet + Rehat Mata Berkala + butang Uji Skrin Rehat / Henti Ujian Rehat, suis Mod Imersif sembunyi bar status, suis Auto Bersih RAM Lepas Tutup App (Fasa 10), butang Tukar PIN, dan senarai penuh app dengan kotak carian + suis On/Off whitelist + butang Had Masa per-app (dialog Kumpulan App Hiburan + 3 nilai had + Reset Hari Ini + Buang Had).
-- Semakan Sistem In-App Updater (Peraturan 8 - DISAHKAN AKTIF FASA 3 & KEKAL FASA 12):
+- Semakan Sistem In-App Updater (Peraturan 8 - DISAHKAN AKTIF FASA 3 & KEKAL FASA 12 PATCH 1):
   * Butang manual "Semak Kemaskini" + "Muat Turun" / "Batal Muat Turun" + "Pasang APK Tersimpan" terletak di kedudukan utama atas dalam AdminActivity.kt (merujuk version.json rasmi dari GitHub MuzRC/MTKLauncher menggunakan org.json.JSONObject tanpa pustaka berat).
   * ApkDownloadService.kt jalankan muat turun berterusan di Foreground Service (dataSync) bersama PARTIAL_WAKE_LOCK dan WifiLock walaupun skrin dimatikan (screen off), menyokong ubah hala (redirect) GitHub Releases, bar kemajuan langsung (dikekang kadar kemas kini untuk cip MT6750), dan pembersihan APK lama automatik.
   * ApkInstaller.kt laksana auto-install satu kali (tryAutoInstallOnce) secara tidak menyekat (non-blocking Handler) melalui FileProvider selepas muat turun selesai, lengkap dengan semakan izin canRequestPackageInstalls() serta bendera anti-gandaan untuk mengelakkan aplikasi membeku (install freeze).
   * Serasi penuh dengan Mod Lock Task, Butang Terapung, Jadual Waktu, Rehat Mata Berkala, Had Masa Per-App & Kumpulan Hiburan, Auto Bersih RAM, dan Power Save Mode: Lock Task & Butang Terapung dilepaskan secara automatik di Panel Admin, serta ScheduleAlarmReceiver dan AppLimitAlarmReceiver kedua-duanya menghormati bendera AdminActivity.isAdminVisible supaya kemas kini APK tidak terganggu.
-- Mod Device Owner / Kunci Ketat Kiosk & Direct Boot (FASA 4, FASA 5, FASA 7, FASA 9A–9B & FASA 12):
+- Mod Device Owner / Kunci Ketat Kiosk & Direct Boot (FASA 4, FASA 5, FASA 7, FASA 9A–9B, FASA 12 & PATCH 1):
   * MtkDeviceAdminReceiver.kt + res/xml/device_admin_receiver.xml didaftar dalam AndroidManifest.xml untuk pengaktifan ADB: adb shell dpm set-device-owner com.muzrc.mtklauncher/.security.MtkDeviceAdminReceiver
   * Profil tambahan Guest (UserInfo{10:Guest:14}) pada tablet ZMX XT30J telah dipadam (pm remove-user 10) sebelum dpm set-device-owner berjaya disahkan.
   * Nota Peranti ZMX XT30J (Android 8.0): Chrome (com.android.chrome) dan Google Play Services (com.google.android.gms) mesti kekal aktif sebagai enjin WebView & log masuk Google untuk YouTube Kids; kekal tersorok daripada Skrin Budak selagi tidak dimasukkan dalam whitelist MTKLauncher dan dikecualikan daripada Auto Bersih RAM.
-  * Direct Boot & BootPolicyReceiver.kt (FASA 7 & FASA 9A): Berbendera directBootAware="true" dengan cerminan tetapan dalam Device Protected Storage (LauncherPrefs) untuk mengunci terus bar notifikasi pada LOCKED_BOOT_COMPLETED sebelum PIN skrin kunci dibuka, disertai setKeyguardDisabledFeatures(KEYGUARD_DISABLE_FEATURES_ALL) serta penjadualan semula penggera jadual, rehat mata, dan had masa per-app pada BOOT_COMPLETED / USER_UNLOCKED / TIME_SET / MY_PACKAGE_REPLACED.
+  * Direct Boot & BootPolicyReceiver.kt (FASA 7, FASA 9A & FASA 12 PATCH 1): Berbendera directBootAware="true" dengan cerminan tetapan dalam Device Protected Storage (LauncherPrefs) untuk mengunci terus bar notifikasi pada LOCKED_BOOT_COMPLETED sebelum PIN skrin kunci dibuka, disertai setKeyguardDisabledFeatures(KEYGUARD_DISABLE_FEATURES_ALL) serta penjadualan semula penggera jadual, rehat mata, dan had masa per-app (termasuk pemulihan sesi & kunci gantung paksa) pada BOOT_COMPLETED / USER_UNLOCKED / TIME_SET / MY_PACKAGE_REPLACED.
   * DeviceOwnerManager.kt menguruskan Kunci Bar Notifikasi, Kunci Pelancar Kekal, Kunci Recent Items (Mod Lock Task), Padam Skrin Automatik (lockNow), penggantungan khusus aplikasi tamat had/rehat & kumpulan hiburan (setPackagesSuspended), penyelarasan Direct Boot, dan butang selamat Lepas Status Device Owner (menyahgantung semua app secara automatik).
-- Pengoptimuman R8 (AKTIF FASA 5 & KEKAL FASA 12):
+- Pengoptimuman R8 (AKTIF FASA 5 & KEKAL FASA 12 PATCH 1):
   * isMinifyEnabled = true dan isShrinkResources = true diaktifkan pada build release dalam app/build.gradle.kts bersama app/proguard-rules.pro.
 
 ------------------------------------------------------------
-2. STRUKTUR DIREKTORI SEMASA (FASA 12)
+2. STRUKTUR DIREKTORI SEMASA (FASA 12 PATCH 1)
 ------------------------------------------------------------
 MTKLauncher/
 ├── .github/
@@ -196,10 +200,11 @@ MTKLauncher/
 - FASA 9A & 9B (BUILD & UJI DI PERANTI): Sistem Had Masa Per-App lengkap (Had 1 Sesi, Masa Rehat, Had Harian per-pakej, jeda automatik skrin padam, elak helah tutup-buka app, penggantungan khusus Device Owner, lencana status di kad Skrin Budak, dan butang Had Masa + dialog 3 nilai + Reset Hari Ini di Panel Admin).
 - FASA 10 (BUILD & UJI DI PERANTI): Ciri Auto Bersih RAM Lepas Tutup App (izin KILL_BACKGROUND_PROCESSES, suis kawalan lalai aktif dalam Panel Admin, pembersihan proses latar selepas 1.2 saat kembali ke Skrin Utama atau sebelum bertukar app lain, dengan perlindungan penuh pakej sistem Google/Chrome/WebView).
 - FASA 11 (BUILD & UJI DI PERANTI): Indikator & animasi masuk Power Save Mode Gaya 1 (ic_battery_saver.xml, warna oren/ambar, label "%1$d%% • Jimat", 3 denyutan masuk ringan berasaskan Handler yang kebal animator_duration_scale = 0, serta naik taraf denyutan mengecas ke enjin Handler ringan).
-- FASA 12 (DIJANA DALAM ZIP): Naik taraf Had Masa Per-App dengan Kumpulan App Hiburan — tanda isEntertainmentGroup & EntertainmentGroupState (AppLimitModels.kt, LauncherPrefs.kt), sesi bersambung merentasi semua app hiburan & kunci rehat serentak apabila sesi atau had harian mana-mana app hiburan tamat sambil mengekalkan had harian asing per-app (AppLimitManager.kt), serta kotak tanda Kumpulan App Hiburan & label ringkas "Hiburan" dalam Panel Admin (AdminAppListAdapter.kt, AdminActivity.kt, strings.xml).
+- FASA 12 (BUILD & UJI DI PERANTI): Naik taraf Had Masa Per-App dengan Kumpulan App Hiburan — sesi bersambung merentasi semua app hiburan, kunci rehat serentak apabila sesi atau had harian tamat, had harian kekal asing per-app, serta kotak tanda & label "Hiburan" di Panel Admin.
+- FASA 12 PATCH 1 (DIJANA DALAM ZIP): Pembaikan menyeluruh ketahanan restart & enjin Had Harian per-app — simpanan .commit() segerak & pelindung cap masa sah terakhir + BOOT_COUNT (LauncherPrefs.kt), baiki pepijat kiraan berganda onLimitAlarmTriggered(), naik taraf penggera tamat had ke AlarmManager.setAlarmClock() kebal Power Save Mode, pemulihan minit sesi pasca-restart, pelindung jam boot belum selari NTP (reset hanya jika today > existing.dayKey), penguatkuasaan paksa setPackagesSuspended() selepas boot/resume (AppLimitManager.kt), serta paparan baki Had Harian jelas pada lencana kad Skrin Budak (AppGridAdapter.kt, strings.xml).
 
 [SEDANG DILAKSANAKAN]
-- Ekstrak Fasa 12 di Termux, push ke GitHub untuk binaan APK release R8 hijau, kemas kini melalui In-App Updater di tablet ZMX XT30J, dan uji Kumpulan App Hiburan (baki sesi bersambung antara YouTube Kids & game, kunci rehat serentak apabila sesi atau had harian tamat, had harian kekal asing per-app, serta app belajar kekal bebas).
+- Ekstrak Fasa 12 Patch 1 di Termux, push ke GitHub untuk binaan APK release R8 hijau, kemas kini melalui In-App Updater di tablet ZMX XT30J, dan sahkan: (1) Had Harian per-app tepat menarik keluar & mengunci "Tamat hari ini" walaupun dalam Power Save Mode, (2) baki harian & tempoh rehat kekal terpelihara selepas restart tablet, dan (3) lencana baki harian ("Hari Xm" / "Xm • Hari Ym") terpapar jelas di kad Skrin Budak.
 
 [DALAM PERANCANGAN]
 - Ujian kestabilan lapangan jangka panjang pada tablet ZMX XT30J dan mematikan USB debugging selepas semua ujian lulus.
@@ -207,17 +212,15 @@ MTKLauncher/
 - Pilihan lanjutan (jika diperlukan nanti): jadual berbeza antara hari sekolah (Isnin–Jumaat) dan hujung minggu (Sabtu–Ahad).
 
 ------------------------------------------------------------
-4. REKOD PERUBAHAN STRUKTUR FAIL (FASA 12 - KUMPULAN APP HIBURAN)
+4. REKOD PERUBAHAN STRUKTUR FAIL (FASA 12 PATCH 1 - BAIKI HAD HARIAN & KEBAL RESTART)
 ------------------------------------------------------------
 [DITAMBAH]
 - Tiada
 
 [DIUBAH]
-- app/src/main/java/com/muzrc/mtklauncher/model/AppLimitModels.kt
 - app/src/main/java/com/muzrc/mtklauncher/data/LauncherPrefs.kt
 - app/src/main/java/com/muzrc/mtklauncher/security/AppLimitManager.kt
-- app/src/main/java/com/muzrc/mtklauncher/ui/AdminAppListAdapter.kt
-- app/src/main/java/com/muzrc/mtklauncher/AdminActivity.kt
+- app/src/main/java/com/muzrc/mtklauncher/ui/AppGridAdapter.kt
 - app/src/main/res/values/strings.xml
 - handoff.txt
 

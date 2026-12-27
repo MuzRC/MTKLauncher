@@ -27,6 +27,13 @@
     <string name="app_limit_badge_hours_fmt">%1$dj lagi</string>
     <string name="app_limit_badge_hours_mins_fmt">%1$dj %2$dm lagi</string>
     <string name="app_limit_badge_under_min">&lt;1m lagi</string>
+    <string name="app_limit_dur_mins_fmt">%1$dm</string>
+    <string name="app_limit_dur_hours_fmt">%1$dj</string>
+    <string name="app_limit_dur_hours_mins_fmt">%1$dj %2$dm</string>
+    <string name="app_limit_dur_under_min">&lt;1m</string>
+    <string name="app_limit_badge_daily_only_fmt">Hari %1$s</string>
+    <string name="app_limit_badge_session_daily_fmt">%1$s • Hari %2$s</string>
+    <string name="app_limit_badge_session_daily_compact_fmt">%1$s / %2$s</string>
     <string name="app_limit_badge_cooldown_fmt">Rehat %1$s</string>
     <string name="app_limit_badge_daily_done">Tamat hari ini</string>
     <string name="app_limit_reached_session_toast">%1$s: masa sesi tamat. Rehat %2$s dahulu.</string>
