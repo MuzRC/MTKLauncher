@@ -1,6 +1,6 @@
 {
-  "latestVersion": "1.0.26",
-  "versionCode": 26,
-  "releaseNotes": "- Penambahan fungsi ujian skrin rehat selama 15 saat berserta butang langkau untuk kemudahan anda.",
-  "downloadUrl": "https://github.com/MuzRC/MTKLauncher/releases/download/v1.0.26/MTKLauncher-v1.0.26-signed.apk"
+  "latestVersion": "1.0.28",
+  "versionCode": 28,
+  "releaseNotes": "- Ditambah ciri tetapan masa untuk mengehadkan penggunaan aplikasi secara individu, menetapkan masa rehat, serta kawalan tempoh masa harian.",
+  "downloadUrl": "https://github.com/MuzRC/MTKLauncher/releases/download/v1.0.28/MTKLauncher-v1.0.28-signed.apk"
 }
