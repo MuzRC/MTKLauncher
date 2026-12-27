@@ -5,17 +5,14 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.PixelFormat
 import android.provider.Settings
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
+import android.widget.FrameLayout
 import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.TextView
-import androidx.core.content.ContextCompat
 import com.muzrc.mtklauncher.MainActivity
 import com.muzrc.mtklauncher.R
 import com.muzrc.mtklauncher.data.LauncherPrefs
@@ -24,13 +21,8 @@ import kotlin.math.abs
 object FloatingHomeOverlay {
 
     private data class FloatingSizeSpec(
-        val heightDp: Int,
-        val iconDp: Int,
-        val textSp: Float,
-        val padStartDp: Int,
-        val padEndDp: Int,
-        val gapDp: Int,
-        val estWidthDp: Int
+        val boxDp: Int,
+        val iconDp: Int
     )
 
     private var overlayView: View? = null
@@ -49,33 +41,18 @@ object FloatingHomeOverlay {
     private fun resolveSizeSpec(sizeMode: Int): FloatingSizeSpec {
         return when (sizeMode) {
             LauncherPrefs.FLOATING_SIZE_MEDIUM -> FloatingSizeSpec(
-                heightDp = 52,
-                iconDp = 24,
-                textSp = 15f,
-                padStartDp = 14,
-                padEndDp = 18,
-                gapDp = 8,
-                estWidthDp = 128
+                boxDp = 52,
+                iconDp = 34
             )
 
             LauncherPrefs.FLOATING_SIZE_XLARGE -> FloatingSizeSpec(
-                heightDp = 76,
-                iconDp = 36,
-                textSp = 21f,
-                padStartDp = 22,
-                padEndDp = 26,
-                gapDp = 12,
-                estWidthDp = 192
+                boxDp = 76,
+                iconDp = 50
             )
 
             else -> FloatingSizeSpec(
-                heightDp = 64,
-                iconDp = 30,
-                textSp = 18f,
-                padStartDp = 18,
-                padEndDp = 22,
-                gapDp = 10,
-                estWidthDp = 160
+                boxDp = 64,
+                iconDp = 42
             )
         }
     }
@@ -91,24 +68,27 @@ object FloatingHomeOverlay {
         val spec = resolveSizeSpec(prefs.floatingHomeSizeMode)
         activeSizeSpec = spec
 
+        val boxPx = dpToPx(appCtx, spec.boxDp)
         val existing = overlayView
         if (existing != null) {
-            applyThemeToView(appCtx, existing, isDarkTheme)
+            applyThemeToView(existing, isDarkTheme)
             applySizeToView(appCtx, existing, spec)
             val currentParams = layoutParams
             if (currentParams != null) {
-                currentParams.height = dpToPx(appCtx, spec.heightDp)
+                currentParams.width = boxPx
+                currentParams.height = boxPx
+                clampParamsToScreen(appCtx, currentParams, boxPx, boxPx)
                 try {
                     wm.updateViewLayout(existing, currentParams)
                 } catch (_: Exception) {
                 }
-                scheduleEdgeClamp(appCtx, existing, prefs)
+                schedulePositionClamp(appCtx, existing)
             }
             return
         }
 
         val view = LayoutInflater.from(appCtx).inflate(R.layout.view_floating_home, null)
-        applyThemeToView(appCtx, view, isDarkTheme)
+        applyThemeToView(view, isDarkTheme)
         applySizeToView(appCtx, view, spec)
         view.alpha = IDLE_ALPHA
 
@@ -116,21 +96,19 @@ object FloatingHomeOverlay {
         val screenWidth = metrics.widthPixels
         val screenHeight = metrics.heightPixels
         val marginPx = dpToPx(appCtx, EDGE_MARGIN_DP)
-        val estimatedWidthPx = dpToPx(appCtx, spec.estWidthDp)
-        val heightPx = dpToPx(appCtx, spec.heightDp)
-
-        val initialX = if (prefs.floatingHomeSideRight) {
-            (screenWidth - estimatedWidthPx - marginPx).coerceAtLeast(marginPx)
-        } else {
-            marginPx
-        }
         val minY = dpToPx(appCtx, TOP_MARGIN_DP)
+        val maxX = (screenWidth - boxPx - marginPx).coerceAtLeast(marginPx)
+        val maxY = (screenHeight - boxPx - marginPx).coerceAtLeast(minY)
+        val spanX = (maxX - marginPx).coerceAtLeast(0)
+
+        val initialX = (marginPx + (spanX * prefs.floatingHomeXRatio).toInt())
+            .coerceIn(marginPx, maxX)
         val initialY = (screenHeight * prefs.floatingHomeYRatio).toInt()
-            .coerceIn(minY, (screenHeight - heightPx - marginPx).coerceAtLeast(minY))
+            .coerceIn(minY, maxY)
 
         val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            heightPx,
+            boxPx,
+            boxPx,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
@@ -155,11 +133,12 @@ object FloatingHomeOverlay {
             val curMetrics = appCtx.resources.displayMetrics
             val curW = curMetrics.widthPixels
             val curH = curMetrics.heightPixels
-            val viewW = if (v.width > 0) v.width else dpToPx(appCtx, curSpec.estWidthDp)
-            val viewH = if (v.height > 0) v.height else dpToPx(appCtx, curSpec.heightDp)
+            val curBoxPx = dpToPx(appCtx, curSpec.boxDp)
+            val viewW = if (v.width > 0) v.width else curBoxPx
+            val viewH = if (v.height > 0) v.height else curBoxPx
             val curMinY = dpToPx(appCtx, TOP_MARGIN_DP)
-            val maxX = (curW - viewW - marginPx).coerceAtLeast(marginPx)
-            val maxY = (curH - viewH - marginPx).coerceAtLeast(curMinY)
+            val curMaxX = (curW - viewW - marginPx).coerceAtLeast(marginPx)
+            val curMaxY = (curH - viewH - marginPx).coerceAtLeast(curMinY)
 
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
@@ -169,6 +148,8 @@ object FloatingHomeOverlay {
                     touchStartY = event.rawY
                     isDragging = false
                     v.alpha = 1.0f
+                    v.scaleX = 1.08f
+                    v.scaleY = 1.08f
                     true
                 }
 
@@ -179,8 +160,8 @@ object FloatingHomeOverlay {
                         isDragging = true
                     }
                     if (isDragging) {
-                        currentParams.x = (downX + dx).coerceIn(marginPx, maxX)
-                        currentParams.y = (downY + dy).coerceIn(curMinY, maxY)
+                        currentParams.x = (downX + dx).coerceIn(marginPx, curMaxX)
+                        currentParams.y = (downY + dy).coerceIn(curMinY, curMaxY)
                         try {
                             currentWm.updateViewLayout(v, currentParams)
                         } catch (_: Exception) {
@@ -192,16 +173,23 @@ object FloatingHomeOverlay {
                 MotionEvent.ACTION_UP,
                 MotionEvent.ACTION_CANCEL -> {
                     v.alpha = IDLE_ALPHA
+                    v.scaleX = 1.0f
+                    v.scaleY = 1.0f
                     if (!isDragging && event.actionMasked == MotionEvent.ACTION_UP) {
                         returnToLauncherHome(appCtx)
                     } else if (isDragging) {
-                        val snapRight = (currentParams.x + viewW / 2) >= (curW / 2)
-                        currentParams.x = if (snapRight) maxX else marginPx
+                        // Kekal bebas di posisi jari dilepaskan (termasuk kawasan tengah skrin)
+                        currentParams.x = currentParams.x.coerceIn(marginPx, curMaxX)
+                        currentParams.y = currentParams.y.coerceIn(curMinY, curMaxY)
                         try {
                             currentWm.updateViewLayout(v, currentParams)
                         } catch (_: Exception) {
                         }
-                        prefs.floatingHomeSideRight = snapRight
+                        val curSpanX = (curMaxX - marginPx).coerceAtLeast(1)
+                        prefs.floatingHomeXRatio =
+                            ((currentParams.x - marginPx).toFloat() / curSpanX.toFloat())
+                                .coerceIn(0f, 1f)
+                        prefs.floatingHomeSideRight = (currentParams.x + viewW / 2) >= (curW / 2)
                         if (curH > 0) {
                             prefs.floatingHomeYRatio = currentParams.y.toFloat() / curH.toFloat()
                         }
@@ -218,37 +206,46 @@ object FloatingHomeOverlay {
             windowManager = wm
             overlayView = view
             layoutParams = params
-            scheduleEdgeClamp(appCtx, view, prefs)
+            schedulePositionClamp(appCtx, view)
         } catch (_: Exception) {
             overlayView = null
             layoutParams = null
         }
     }
 
-    private fun scheduleEdgeClamp(appCtx: Context, view: View, prefs: LauncherPrefs) {
+    private fun clampParamsToScreen(
+        appCtx: Context,
+        params: WindowManager.LayoutParams,
+        viewW: Int,
+        viewH: Int
+    ) {
+        val curMetrics = appCtx.resources.displayMetrics
+        val curW = curMetrics.widthPixels
+        val curH = curMetrics.heightPixels
+        val marginPx = dpToPx(appCtx, EDGE_MARGIN_DP)
+        val minY = dpToPx(appCtx, TOP_MARGIN_DP)
+        val maxX = (curW - viewW - marginPx).coerceAtLeast(marginPx)
+        val maxY = (curH - viewH - marginPx).coerceAtLeast(minY)
+        params.x = params.x.coerceIn(marginPx, maxX)
+        params.y = params.y.coerceIn(minY, maxY)
+    }
+
+    private fun schedulePositionClamp(appCtx: Context, view: View) {
         view.post {
             val currentView = overlayView ?: return@post
             if (currentView !== view) return@post
             val currentParams = layoutParams ?: return@post
             val currentWm = windowManager ?: return@post
 
-            val curMetrics = appCtx.resources.displayMetrics
-            val curW = curMetrics.widthPixels
-            val curH = curMetrics.heightPixels
-            val marginPx = dpToPx(appCtx, EDGE_MARGIN_DP)
-            val minY = dpToPx(appCtx, TOP_MARGIN_DP)
             val viewW = view.width
             val viewH = view.height
             if (viewW <= 0 || viewH <= 0) return@post
 
-            val maxX = (curW - viewW - marginPx).coerceAtLeast(marginPx)
-            val maxY = (curH - viewH - marginPx).coerceAtLeast(minY)
-            val targetX = if (prefs.floatingHomeSideRight) maxX else marginPx
-            val targetY = currentParams.y.coerceIn(minY, maxY)
+            val oldX = currentParams.x
+            val oldY = currentParams.y
+            clampParamsToScreen(appCtx, currentParams, viewW, viewH)
 
-            if (currentParams.x != targetX || currentParams.y != targetY) {
-                currentParams.x = targetX
-                currentParams.y = targetY
+            if (currentParams.x != oldX || currentParams.y != oldY) {
                 try {
                     currentWm.updateViewLayout(view, currentParams)
                 } catch (_: Exception) {
@@ -293,60 +290,29 @@ object FloatingHomeOverlay {
     }
 
     private fun applySizeToView(context: Context, view: View, spec: FloatingSizeSpec) {
-        val root = view.findViewById<LinearLayout>(R.id.floatingHomeRoot)
-        val icon = view.findViewById<ImageView>(R.id.ivFloatingHomeIcon)
-        val text = view.findViewById<TextView>(R.id.tvFloatingHomeText)
-
-        root?.minimumHeight = dpToPx(context, spec.heightDp)
-        root?.setPadding(
-            dpToPx(context, spec.padStartDp),
-            0,
-            dpToPx(context, spec.padEndDp),
-            0
-        )
-
+        val icon = view.findViewById<ImageView>(R.id.ivFloatingHomeIcon) ?: return
         val iconPx = dpToPx(context, spec.iconDp)
-        val iconLp = (icon?.layoutParams as? LinearLayout.LayoutParams)
-            ?: LinearLayout.LayoutParams(iconPx, iconPx)
+        val iconLp = (icon.layoutParams as? FrameLayout.LayoutParams)
+            ?: FrameLayout.LayoutParams(iconPx, iconPx, Gravity.CENTER)
         iconLp.width = iconPx
         iconLp.height = iconPx
-        icon?.layoutParams = iconLp
-
-        val textLp = (text?.layoutParams as? LinearLayout.LayoutParams)
-            ?: LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-        textLp.marginStart = dpToPx(context, spec.gapDp)
-        text?.layoutParams = textLp
-        text?.setTextSize(TypedValue.COMPLEX_UNIT_SP, spec.textSp)
+        iconLp.gravity = Gravity.CENTER
+        icon.layoutParams = iconLp
     }
 
-    private fun applyThemeToView(context: Context, view: View, isDarkTheme: Boolean) {
-        val root = view.findViewById<LinearLayout>(R.id.floatingHomeRoot)
-        val icon = view.findViewById<ImageView>(R.id.ivFloatingHomeIcon)
-        val text = view.findViewById<TextView>(R.id.tvFloatingHomeText)
-
-        if (isDarkTheme) {
-            root?.setBackgroundResource(R.drawable.bg_floating_home_dark)
-            val accent = ContextCompat.getColor(context, R.color.dark_accent)
-            val textColor = ContextCompat.getColor(context, R.color.dark_text_primary)
-            icon?.setColorFilter(accent)
-            text?.setTextColor(textColor)
-        } else {
-            root?.setBackgroundResource(R.drawable.bg_floating_home_light)
-            val accent = ContextCompat.getColor(context, R.color.light_accent)
-            val textColor = ContextCompat.getColor(context, R.color.light_text_primary)
-            icon?.setColorFilter(accent)
-            text?.setTextColor(textColor)
-        }
+    private fun applyThemeToView(view: View, isDarkTheme: Boolean) {
+        val icon = view.findViewById<ImageView>(R.id.ivFloatingHomeIcon) ?: return
+        icon.clearColorFilter()
+        icon.setImageResource(
+            if (isDarkTheme) R.drawable.ic_home_floating_dark else R.drawable.ic_home_floating_light
+        )
     }
 
     private fun dpToPx(context: Context, dp: Int): Int {
         return (dp * context.resources.displayMetrics.density).toInt()
     }
 
-    private const val IDLE_ALPHA = 0.88f
-    private const val EDGE_MARGIN_DP = 14
-    private const val TOP_MARGIN_DP = 24
+    private const val IDLE_ALPHA = 0.85f
+    private const val EDGE_MARGIN_DP = 10
+    private const val TOP_MARGIN_DP = 16
 }

@@ -74,9 +74,18 @@ class LauncherPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_FLOATING_HOME_SIDE_RIGHT, true)
         set(value) = prefs.edit().putBoolean(KEY_FLOATING_HOME_SIDE_RIGHT, value).apply()
 
+    var floatingHomeXRatio: Float
+        get() {
+            if (prefs.contains(KEY_FLOATING_HOME_X_RATIO)) {
+                return prefs.getFloat(KEY_FLOATING_HOME_X_RATIO, 1.0f).coerceIn(0f, 1f)
+            }
+            return if (floatingHomeSideRight) 1.0f else 0.0f
+        }
+        set(value) = prefs.edit().putFloat(KEY_FLOATING_HOME_X_RATIO, value.coerceIn(0f, 1f)).apply()
+
     var floatingHomeYRatio: Float
-        get() = prefs.getFloat(KEY_FLOATING_HOME_Y_RATIO, 0.14f).coerceIn(0.04f, 0.85f)
-        set(value) = prefs.edit().putFloat(KEY_FLOATING_HOME_Y_RATIO, value.coerceIn(0.04f, 0.85f)).apply()
+        get() = prefs.getFloat(KEY_FLOATING_HOME_Y_RATIO, 0.14f).coerceIn(0.02f, 0.95f)
+        set(value) = prefs.edit().putFloat(KEY_FLOATING_HOME_Y_RATIO, value.coerceIn(0.02f, 0.95f)).apply()
 
     var isStatusBarLocked: Boolean
         get() = prefs.getBoolean(KEY_STATUS_BAR_LOCKED, false)
@@ -582,6 +591,7 @@ class LauncherPrefs(context: Context) {
         private const val KEY_FLOATING_HOME_ENABLED = "floating_home_enabled"
         private const val KEY_FLOATING_HOME_SIZE_MODE = "floating_home_size_mode"
         private const val KEY_FLOATING_HOME_SIDE_RIGHT = "floating_home_side_right"
+        private const val KEY_FLOATING_HOME_X_RATIO = "floating_home_x_ratio"
         private const val KEY_FLOATING_HOME_Y_RATIO = "floating_home_y_ratio"
 
         private const val KEY_STATUS_BAR_LOCKED = "device_owner_status_bar_locked"

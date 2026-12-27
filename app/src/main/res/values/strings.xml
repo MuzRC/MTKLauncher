@@ -13,13 +13,16 @@
     <string name="cd_battery_status">Status Bateri</string>
     <string name="cd_app_icon">Ikon Aplikasi</string>
 
-    <!-- Skrin Waktu Rehat, Rehat Mata Berkala & Butang Terapung (Fasa 7 & Fasa 8) -->
+    <!-- Skrin Waktu Rehat, Rehat Mata Berkala & Butang Terapung (Fasa 7, Fasa 8 & Fasa 13) -->
     <string name="floating_home_label">Utama</string>
     <string name="rest_mode_title">Waktu Rehat Tablet</string>
-    <string name="rest_mode_message_fmt">Masa penggunaan tablet telah tamat.\nBoleh digunakan semula pada jam %1$s.</string>
+    <string name="rest_mode_message_fmt">Masa penggunaan tablet telah tamat.
+Boleh digunakan semula pada jam %1$s.</string>
     <string name="eye_break_screen_title">Rehat Mata &amp; Minum Air</string>
     <string name="eye_break_default_message">Minum air dulu, rehatkan mata sebentar.</string>
-    <string name="eye_break_message_with_resume_fmt">%1$s\n\nBoleh digunakan semula pada jam %2$s.</string>
+    <string name="eye_break_message_with_resume_fmt">%1$s
+
+Boleh digunakan semula pada jam %2$s.</string>
     <string name="eye_break_btn_skip_test">Langkau Ujian</string>
 
     <!-- Had Masa Per-App (Fasa 9B) -->
@@ -125,7 +128,8 @@
     <string name="do_status_label">Status Device Owner</string>
     <string name="do_status_active">AKTIF</string>
     <string name="do_status_inactive">BELUM AKTIF</string>
-    <string name="do_inactive_hint">Untuk aktifkan: buang sementara akaun Google di Settings, kemudian jalankan via ADB:\nadb shell dpm set-device-owner com.muzrc.mtklauncher/.security.MtkDeviceAdminReceiver</string>
+    <string name="do_inactive_hint">Untuk aktifkan: buang sementara akaun Google di Settings, kemudian jalankan via ADB:
+adb shell dpm set-device-owner com.muzrc.mtklauncher/.security.MtkDeviceAdminReceiver</string>
     <string name="do_lock_statusbar_title">Kunci Bar Notifikasi</string>
     <string name="do_lock_statusbar_desc">Matikan terus tarik turun Quick Settings &amp; ikon Settings di semua skrin (termasuk Direct Boot selepas restart)</string>
     <string name="do_persistent_home_title">Kunci Pelancar Kekal</string>
@@ -164,9 +168,9 @@
     <string name="admin_grid_columns_desc">Auto (4 landskap / 3 potret) atau laras tetap 2 hingga 6 kolum</string>
     <string name="admin_grid_col_auto">Auto</string>
 
-    <!-- Kawalan Butang Terapung & Jadual Waktu (Fasa 7, Fasa 8 & Patch 2) -->
+    <!-- Kawalan Butang Terapung & Jadual Waktu (Fasa 7, Fasa 8, Patch 2 & Fasa 13) -->
     <string name="admin_floating_home_title">Butang Terapung Balik Utama</string>
-    <string name="admin_floating_home_desc">Papar butang pulang di penjuru atas dalam aplikasi budak (boleh diseret &amp; laras saiz, sesuai bersama Kunci Recent Items)</string>
+    <string name="admin_floating_home_desc">Papar ikon rumah terapung tanpa bingkai dalam aplikasi budak (boleh diseret bebas ke mana-mana bahagian skrin &amp; laras saiz)</string>
     <string name="admin_floating_home_size_label">Saiz butang terapung:</string>
     <string name="admin_floating_size_medium">Sederhana</string>
     <string name="admin_floating_size_large">Besar</string>
